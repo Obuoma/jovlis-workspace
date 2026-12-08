@@ -1,5 +1,8 @@
 :root{--jv-navy:#0a1a44;--jv-royal:#2342a8;--jv-gold:#d4a843;--jv-pale:#f4f6fc}
-.bg-sidebar,.hr-drawer-body,.hr-drawer-header,.hr-drawer-content{background:var(--jv-navy)!important}
+.bg-sidebar,.hr-drawer,.hr-drawer-body,.hr-drawer-body-content-wrapper,.hr-drawer-header,.hr-drawer-content{background:var(--jv-navy)!important}
+.hr-drawer .hr-text,.hr-drawer-body .text-body{color:#e8edfb}
+.app-sidebar-nav h2{background:transparent!important;opacity:1!important}
+.hr-drawer-body-content-wrapper button .hr-text{color:inherit}
 .text-on-sidebar,.app-sidebar-nav-item__link,.app-sidebar-nav h2{color:#e8edfb!important}
 .app-sidebar-nav h2{color:#8fa2dc!important;letter-spacing:.14em;text-transform:uppercase;font-size:11px!important}
 .app-sidebar-nav-item__link:hover{background:rgba(255,255,255,.08)!important}
