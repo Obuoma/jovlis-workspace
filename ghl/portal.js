@@ -13,16 +13,47 @@ var ITEMS=[
 ['notes','My Notes','M5 3h14v18H5zM9 8h6M9 12h6M9 16h4']
 ];
 var TOOLS=[
-['Google Workspace','Docs, Sheets, Drive and Calendar for everyday admin.','https://workspace.google.com'],
-['Notion','Notes, tasks and client wikis in one place.','https://www.notion.so'],
-['Trello','Simple boards to track client work.','https://trello.com'],
-['Canva','Quick graphics and social posts.','https://www.canva.com'],
-['Calendly','Let clients book time without back and forth.','https://calendly.com'],
-['Loom','Short screen videos for hand-offs and updates.','https://www.loom.com'],
-['Zapier','Connect apps and automate repeat tasks.','https://zapier.com'],
+['Virtual Assistance',[
+['Google Workspace','Docs, Sheets, Drive, Gmail and Calendar for everyday admin.','https://workspace.google.com'],
+['Microsoft 365','Word, Excel, PowerPoint and Outlook.','https://www.microsoft365.com'],
 ['Slack','Team and client chat.','https://slack.com'],
-['HubSpot CRM','Free CRM to practise pipelines and contacts.','https://www.hubspot.com/products/crm'],
-['Zoom','Video calls and recordings.','https://zoom.us']
+['Trello','Simple boards to track client work.','https://trello.com'],
+['Notion','Notes, tasks and client wikis in one place.','https://www.notion.so'],
+['Zoom','Video calls and recordings.','https://zoom.us'],
+['Asana','Projects and task tracking for teams.','https://asana.com'],
+['ClickUp','Tasks, docs and project management.','https://clickup.com']]],
+['Sales & Lead Generation',[
+['HubSpot','CRM for pipelines, contacts and deals.','https://www.hubspot.com'],
+['Pipedrive','Sales CRM built around deal stages.','https://www.pipedrive.com'],
+['Apollo','Find and reach prospects.','https://www.apollo.io'],
+['LinkedIn Sales Navigator','Search and track leads on LinkedIn.','https://business.linkedin.com/sales-solutions/sales-navigator'],
+['Calendly','Let prospects book time without back and forth.','https://calendly.com']]],
+['Digital Marketing & Social Media',[
+['Meta Ads Manager','Run Facebook and Instagram ads.','https://www.facebook.com/adsmanager'],
+['Google Ads','Search and display advertising.','https://ads.google.com'],
+['Google Analytics 4','Website and campaign analytics.','https://analytics.google.com'],
+['Search Console','See how your site performs in Google Search.','https://search.google.com/search-console'],
+['Mailchimp','Email campaigns and audiences.','https://mailchimp.com'],
+['Canva','Quick graphics and social posts.','https://www.canva.com'],
+['Buffer','Schedule and review social posts.','https://buffer.com'],
+['Looker Studio','Reports and dashboards from your data.','https://lookerstudio.google.com']]],
+['CRM & Operations',[
+['HubSpot','CRM for contacts, tickets and renewals.','https://www.hubspot.com'],
+['Salesforce','Enterprise CRM used by many companies.','https://www.salesforce.com'],
+['Zendesk','Support tickets and help centre.','https://www.zendesk.com'],
+['Freshdesk','Customer support desk.','https://freshdesk.com'],
+['Intercom','Customer messaging and support.','https://www.intercom.com'],
+['Zoho CRM','CRM for small and mid-size teams.','https://www.zoho.com/crm']]],
+['Automation & AI',[
+['Zapier','Connect apps and automate repeat tasks.','https://zapier.com'],
+['Make','Visual workflow automation.','https://www.make.com'],
+['n8n','Open workflow automation you can build on.','https://n8n.io'],
+['Boost.space','Data sync and automation hub.','https://boost.space'],
+['Supabase','Database and back end for simple apps.','https://supabase.com'],
+['Railway','Host small apps and automations.','https://railway.com'],
+['GitHub','Store and share code and workflows.','https://github.com'],
+['ChatGPT','AI assistant to speed up everyday work.','https://chatgpt.com'],
+['Slack','Alerts and team chat for your workflows.','https://slack.com']]]
 ];
 var PAGES={
 lab:function(){return '<h1>Practice Lab</h1><p class="jv-sub">Practise real work in a safe workspace. Your progress is saved as you go.</p><iframe title="Practice Lab" src="'+LAB+'" allow="microphone; autoplay; clipboard-write; fullscreen"></iframe><a class="jv-btn" target="_blank" rel="noopener" href="'+LAB+'">Open full screen</a>'},
@@ -30,7 +61,7 @@ live:function(){return '<h1>Live Sessions</h1><p class="jv-sub">Your instructor-
 assignments:function(){return '<h1>Assignments</h1><p class="jv-sub">Assignments sit inside each lesson, so you can do them right after you learn the topic.</p><div class="jv-empty">Open a course, pick a lesson and look for the assignment at the end.<br><a class="jv-btn" href="/courses">Go to My Courses</a></div>'},
 messages:function(){return '<h1>Messages</h1><p class="jv-sub">Ask your instructor or the JOVLIS team a question.</p><div class="jv-empty">Use the chat button to start a conversation.<br><button class="jv-btn" id="jv-chat">Open chat</button></div>'},
 career:function(){return '<h1>Career Center</h1><p class="jv-sub">Turn what you learn into paid work.</p><div class="jv-grid"><div class="jv-card"><b>Build your portfolio</b><span>Save your best Practice Lab work and course assignments as proof of skill.</span></div><div class="jv-card"><b>Prepare your profile</b><span>Write a clear one-page CV and a short profile for freelance platforms.</span></div><div class="jv-card"><b>Practise client conversations</b><span>Use the Practice Lab to rehearse calls, briefs and hand-offs.</span><a href="#jv-lab">Open Practice Lab</a></div></div>'},
-tools:function(){return '<h1>Tools Library</h1><p class="jv-sub">Tools you will use in your courses and on the job.</p><div class="jv-grid">'+TOOLS.map(function(t){return '<div class="jv-card"><b>'+t[0]+'</b><span>'+t[1]+'</span><a target="_blank" rel="noopener" href="'+t[2]+'">Open</a></div>'}).join('')+'</div>'},
+tools:function(){return '<h1>Tools Library</h1><p class="jv-sub">The tools used across JOVLIS courses. Each link goes to the tool\'s main site, where you can usually start on a free plan or trial and practise. Plans and pricing change, so check each site. Your course may use a different tool for some exercises, and the lessons will say so.</p>'+TOOLS.map(function(g){return '<h2 class="jv-h2">'+g[0]+'</h2><div class="jv-grid">'+g[1].map(function(t){return '<div class="jv-card"><b>'+t[0]+'</b><span>'+t[1]+'</span><a target="_blank" rel="noopener" href="'+t[2]+'">Open site</a></div>'}).join('')+'</div>'}).join('')},
 calendar:function(){return '<h1>My Calendar</h1><p class="jv-sub">Your sessions, deadlines and study plan.</p><div class="jv-empty">Nothing scheduled yet. Live sessions and deadlines will show here.</div>'},
 notes:function(){return '<h1>My Notes</h1><p class="jv-sub">Write down what you learn. Notes are saved on this device.</p><textarea id="jv-notes" placeholder="Start typing..."></textarea>'},
 certificates:function(){return '<h1>Certificates</h1><p class="jv-sub">Finish a course to earn your JOVLIS certificate.</p><div class="jv-empty">Your certificates will appear here once you complete a course.<br><a class="jv-btn" href="/courses">Continue learning</a></div>'},

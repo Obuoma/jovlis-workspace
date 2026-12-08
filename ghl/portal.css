@@ -20,3 +20,4 @@ body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){back
 
 #dashboard-stats-pending-invoices{display:none!important}
 #dashboard-middle-grid{display:none!important}
+#jv-panel .jv-h2{font:700 18px/1.3 Inter,Arial,sans-serif;margin:28px 0 12px;color:#0a1a44}
