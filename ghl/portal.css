@@ -28,3 +28,9 @@ body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){back
 #jv-panel .jv-form .jv-btn{margin-top:0}
 #jv-panel .jv-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;max-width:820px;margin-bottom:10px}
 #jv-panel .jv-acts a{margin:0 0 0 14px}
+
+.jv-cover{height:150px;border-radius:14px;background-size:cover;background-position:center;margin:26px 0 10px;position:relative;overflow:hidden}
+.jv-cover span,.jv-prog span{position:absolute;left:0;right:0;bottom:0;padding:26px 14px 10px;color:#fff;font-weight:700;background:linear-gradient(transparent,rgba(8,16,40,.78))}
+.jv-progs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:0 0 16px}
+.jv-prog{height:110px;border-radius:12px;background-size:cover;background-position:center;position:relative;overflow:hidden}
+.jv-prog span{font-size:13px;padding:18px 10px 8px}
