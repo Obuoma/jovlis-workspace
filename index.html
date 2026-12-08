@@ -14050,7 +14050,7 @@ const VT=JW.vat={
       save:()=>ctx.state.set('m',s),render:()=>render()};
     function render(){
       const sc=el.querySelector('.scroll');const top=sc?sc.scrollTop:0;
-      el.innerHTML=css+'<div class="vt vt-'+o.id+'" style="'+(o.vars||'')+'">'+o.view(s,H)+'</div>';
+      el.innerHTML=css+'<div class="vt vt-'+o.id+'" style="'+(o.vars||'')+'">'+(o.shell?o.shell(o.view(s,H),s,H):o.view(s,H))+'</div>';
       const n=el.querySelector('.scroll');if(n)n.scrollTop=top;
       if(o.after)o.after(el,s,H)}
     el.addEventListener('click',e=>{const t=e.target.closest('[data-a]');if(!t||!el.contains(t))return;
@@ -14186,8 +14186,16 @@ function modal(s,c){const L=Object.keys(T_LAB),done=c.chk.filter(x=>x.d).length,
  +'<h6>Actions</h6><button class="sbtn" data-a="tpl" data-g="trello-template">Copy card as template</button><button class="sbtn" data-a="archive" data-g="trello-archive">Archive</button></div></div></div></div>'}
 
 /* ============ ASANA ============ */
-VT.mk({id:'asana',tool:'asana',name:'Asana (practice)',short:'Asana',icon:'list',order:62,vars:'--ink:#1e1f21;--paper:#fff;--line:#e8ecee;--mut:#6d6e6f;--main:#f06a6a;--soft:#fdeaea',
-css:`.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.hd .wm{color:#f06a6a}
+VT.mk({id:'asana',tool:'asana',name:'Asana',short:'Asana',icon:'list',order:62,vars:'--ink:#1e1f21;--paper:#fff;--line:#e8ecee;--mut:#6d6e6f;--main:#f06a6a;--soft:#fdeaea',
+shell(h){return'<div class="xsb"><div class="xlg"><span class="xd"></span>asana</div><div class="xi">&#8962; Home</div><div class="xi">&#10003; My tasks</div><div class="xi">&#9993; Inbox</div><h6>Projects</h6><div class="xi on"><span class="xc" style="background:#f06a6a"></span>July listings</div><div class="xi"><span class="xc" style="background:#4573d2"></span>Client onboarding</div><div class="xi"><span class="xc" style="background:#5da283"></span>Weekly reports</div></div><div class="xmn">'+h+'</div>'},
+css:`&{flex-direction:row;font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif}
+.xsb{width:210px;flex:none;background:#2e2e30;color:#c6c6c8;padding:10px 8px;display:flex;flex-direction:column;gap:2px;font-size:14px}.xsb>*{flex:none}
+.xlg{display:flex;align-items:center;gap:8px;color:#fff;font-weight:700;font-size:20px;padding:4px 8px 14px;letter-spacing:-.5px}.xd{width:22px;height:22px;background:radial-gradient(circle at 50% 28%,#f06a6a 0 4px,transparent 5px),radial-gradient(circle at 22% 72%,#f06a6a 0 4px,transparent 5px),radial-gradient(circle at 78% 72%,#f06a6a 0 4px,transparent 5px)}
+.xi{padding:6px 10px;border-radius:6px;display:flex;gap:8px;align-items:center}.xi:hover{background:#ffffff14}.xi.on{background:#ffffff1f;color:#fff}.xc{width:10px;height:10px;border-radius:3px}
+.xsb h6{margin:14px 10px 4px;font-size:12px;font-weight:600;color:#9d9da0}
+.xmn{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.hd b{font-size:20px;font-weight:500}.hd .pr,.hd .wm{display:none}.xmn .btn:not(.ghost){background:#f06a6a;border-color:#f06a6a;color:#fff}
+.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}.hd .wm{color:#f06a6a}
 .tabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line)}.tabs button{border:0;background:none;padding:8px 10px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}.tabs button.on{color:var(--ink);border-color:var(--ink)}
 .main{display:flex;flex:1;min-height:0}.col{flex:1;min-width:0;overflow:auto}.side{width:320px;border-left:1px solid var(--line);overflow:auto;padding:12px;display:flex;flex-direction:column;gap:9px;flex:none}
 .sect{font-weight:700;padding:10px 14px 4px}.tk{display:flex;gap:8px;align-items:center;padding:6px 14px;border-bottom:1px solid var(--line);cursor:pointer}.tk:hover{background:#f9f8f8}
@@ -14225,8 +14233,15 @@ function side(s,t){return'<div class="side"><b>'+esc(t.t)+'</b><div class="fl"><
  +'<div class="fl"><label>Comments</label>'+t.cm.map(x=>'<div class="msg">'+esc(x)+'</div>').join('')+'<input data-i="comment" data-g="asana-comment" placeholder="Ask a question or post an update"></div></div>'}
 
 /* ============ CLICKUP ============ */
-VT.mk({id:'clickup',tool:'clickup',name:'ClickUp (practice)',short:'ClickUp',icon:'queue',order:63,vars:'--ink:#292d34;--paper:#fff;--line:#e9ebf0;--mut:#6b6f7b;--main:#7b68ee;--soft:#efecff',
-css:`.hd{display:flex;gap:10px;align-items:center;padding:9px 14px;background:#fafbfc;border-bottom:1px solid var(--line);flex-wrap:wrap}.hd .wm{color:#7b68ee}
+VT.mk({id:'clickup',tool:'clickup',name:'ClickUp',short:'ClickUp',icon:'queue',order:63,vars:'--ink:#292d34;--paper:#fff;--line:#e9ebf0;--mut:#6b6f7b;--main:#7b68ee;--soft:#efecff',
+shell(h){return'<div class="xsb"><div class="xlg"><span class="xt"></span>ClickUp</div><div class="xi">&#8962; Home</div><div class="xi">&#9993; Inbox</div><div class="xi">&#9776; My tasks</div><h6>Spaces</h6><div class="xi on"><span class="xc" style="background:#7b68ee"></span>Brightwell Realty</div><div class="xi">&nbsp;&nbsp;&nbsp;&#9776; July listings</div><div class="xi"><span class="xc" style="background:#4a90e2"></span>Harbor Dental</div></div><div class="xmn">'+h+'</div>'},
+css:`&{flex-direction:row;font-family:"Segoe UI",-apple-system,Helvetica,Arial,sans-serif}
+.xsb{width:220px;flex:none;background:#fff;border-right:1px solid #e9ebf0;color:#4a4f5c;padding:10px 8px;display:flex;flex-direction:column;gap:2px;font-size:14px}.xsb>*{flex:none}
+.xlg{display:flex;align-items:center;gap:8px;color:#292d34;font-weight:800;font-size:18px;padding:4px 8px 14px}.xt{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#8930fd,#49ccf9 55%,#ff02f0)}
+.xi{padding:6px 10px;border-radius:6px;display:flex;gap:8px;align-items:center}.xi:hover{background:#f4f5f8}.xi.on{background:#efecff;color:#5b44d8;font-weight:600}.xc{width:10px;height:10px;border-radius:3px}
+.xsb h6{margin:14px 10px 4px;font-size:12px;font-weight:600;color:#8a8fa0}
+.xmn{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}.hd .pr,.hd .wm{display:none}.hd b{font-size:16px}
+.hd{display:flex;gap:10px;align-items:center;padding:9px 14px;background:#fafbfc;border-bottom:1px solid var(--line);flex-wrap:wrap}.hd .wm{color:#7b68ee}
 .tabs{display:flex;gap:4px;padding:6px 14px;border-bottom:1px solid var(--line)}.tabs button{border:0;background:none;padding:5px 10px;border-radius:6px;font-weight:600;color:var(--mut)}.tabs button.on{background:var(--soft);color:var(--main)}
 .main{display:flex;flex:1;min-height:0}.col{flex:1;min-width:0;overflow:auto;padding:8px 14px}.side{width:320px;border-left:1px solid var(--line);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:9px;flex:none}
 .grp{font-weight:700;margin:12px 0 4px;display:flex;gap:8px;align-items:center}.dot{width:10px;height:10px;border-radius:3px;display:inline-block}
