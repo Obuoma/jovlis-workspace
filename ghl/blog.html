@@ -1,0 +1,23 @@
+<div class="strip"><div class="w"><span><b>Pay once in USD.</b> No subscriptions.</span><span>Practise the job before your first client</span><a href="https://student.jovlis.org" style="color:#fff;font-weight:600;text-decoration:none">Student portal</a></div></div>
+<header class="top"><div class="w nav"><a class="logo" href="/" aria-label="JOVLIS home"><img data-img="logo" alt="JOVLIS School of Technology and Digital Careers"></a><nav aria-label="Main"><a href="/programs">Programs</a><a href="/lab">Practice Lab</a><a href="/#enroll">Pricing</a><a href="/blog" class="on" aria-current="page">Blog</a><a href="https://student.jovlis.org">Student portal</a></nav><a class="btn p" href="/#enroll">Enroll now</a></div></header>
+<div class="pg"><div class="w"><div class="crumb"><a href="/">Home</a> / Blog</div><span class="eyebrow">The JOVLIS blog</span><h1>Guides for your first digital career.</h1><p class="lead">Plain advice on choosing a skill, finding remote work, getting paid and getting hired. Each guide links to the full article on jovlis.org.</p></div></div>
+<section style="padding-top:44px"><div class="w">
+  <div class="srch"><input id="q" type="search" placeholder="Search guides" aria-label="Search guides"></div>
+  <div class="chips" id="cats"><button type="button" aria-pressed="true" data-cat="All guides">All guides</button><button type="button" aria-pressed="false" data-cat="AI &amp; Tools">AI &amp; Tools</button><button type="button" aria-pressed="false" data-cat="Career Paths">Career Paths</button><button type="button" aria-pressed="false" data-cat="Career Switch">Career Switch</button><button type="button" aria-pressed="false" data-cat="Getting Hired">Getting Hired</button><button type="button" aria-pressed="false" data-cat="Learning">Learning</button><button type="button" aria-pressed="false" data-cat="Remote Work">Remote Work</button></div>
+  <div class="bl all" id="all"></div><div class="empty" id="none" hidden>No guides match that search. Try a shorter word.</div>
+  <p style="margin-top:34px"><a class="btn o" href="https://jovlis.org/blog/">Open the full blog on jovlis.org</a></p>
+</div></section>
+<div class="cls"><div class="w"><div><h2>Ready to turn reading into skills?</h2><p>Pick a course and start practising.</p><div class="cs-btns"><a class="btn" href="/#enroll">Choose your course</a><a class="btn g" href="/lab">Visit the Practice Lab</a></div></div><div class="ph"><img data-img="team" alt="" style="object-position:50% 30%"></div></div></div>
+<footer><div class="w">
+  <div><a class="logo" href="/" aria-label="JOVLIS home"><img data-img="logo" alt="JOVLIS"></a><p style="margin-top:14px;max-width:320px">JOVLIS School of Technology &amp; Digital Careers. Skills today, a brighter tomorrow.</p></div>
+  <div><h4>Learn</h4><a href="/programs">Programs</a><a href="/lab">Practice Lab</a><a href="/#enroll">Pricing</a><a href="/blog">Blog</a></div>
+  <div><h4>Students</h4><a href="https://student.jovlis.org">Student portal</a><a href="https://jovlis.org/contact.html?intent=enquire#enroll-form">Ask a question</a><a href="https://jovlis.org/">jovlis.org</a></div>
+  <p class="legal">The Practice Lab uses tools built by JOVLIS for training, with fictional data. Tool and product names mentioned belong to their owners. JOVLIS is not affiliated with or endorsed by them. All prices in USD.</p>
+</div></footer><script>
+var cat='All guides',q='';
+function draw(){var n=0;var h=POSTS.filter(function(p){return (cat==='All guides'||p.c===cat)&&(!q||(p.t+' '+p.d+' '+p.c).toLowerCase().indexOf(q)>-1)});
+ $('all').innerHTML=h.map(function(p){return postCard(p)}).join('');$('none').hidden=h.length>0}
+document.getElementById('cats').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;cat=b.dataset.cat;[].forEach.call(this.children,function(x){x.setAttribute('aria-pressed',x===b)});draw()});
+$('q').addEventListener('input',function(){q=this.value.trim().toLowerCase();draw()});
+draw();
+</script>
