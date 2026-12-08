@@ -812,6 +812,13 @@ JW.people=function(){const c=JW.cur();const m={};if(c)(c.case.people||[]).forEac
 JW.person=id=>JW.people()[id]||(id==='you'?{id:'you',name:'You',role:'You'}:null);
 JW.youName=()=>(JW.cur()&&JW.cur().case.you&&JW.cur().case.you.name)||'You';
 /* ---------- session ---------- */
+/* JW.sync: sends results to a GHL Inbound Webhook (set once with ?hook=URL&email=&name=). No keys in the page. */
+JW.sync=(function(){const K='jw-sync-v1';let c={};try{c=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+ try{const q=new URLSearchParams(location.search);['hook','email','name'].forEach(k=>{const v=q.get(k);if(v)c[k]=v});localStorage.setItem(K,JSON.stringify(c))}catch(e){}
+ const DEF='';
+ function send(kind,data){const hook=c.hook||DEF;if(!hook||!/^https:\/\/[^ ]+$/.test(hook))return false;const body=JSON.stringify(Object.assign({kind:kind,email:c.email||'',name:c.name||'',at:new Date().toISOString(),source:'jovlis-practice-lab'},{data:data}));
+  try{fetch(hook,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:body,keepalive:true}).catch(function(){})}catch(e){return false}return true}
+ return{send:send,who:()=>({email:c.email||'',name:c.name||''}),on:()=>!!(c.hook||DEF)}})();
 JW.session={
   create(o){
     const f=JW.find(o.packId,o.industryId,o.caseId);if(!f)throw new Error('unknown case '+o.packId+'/'+o.industryId+'/'+o.caseId);
@@ -827,7 +834,7 @@ JW.session={
   resume(){const s=lsGet(SK);if(!s)return null;JW.S=s;s.status='paused';s.ringing=null;s.callLive=null;return s},
   clear(){lsDel(SK)},
   history(){return lsGet(HK)||[]},
-  pushHistory(r){const h=JW.session.history();h.unshift(r);lsSet(HK,h.slice(0,30))}
+  pushHistory(r){const h=JW.session.history();h.unshift(r);lsSet(HK,h.slice(0,30));try{JW.sync&&JW.sync.send('shift',r)}catch(e){}}
 };
 JW.lsGet=lsGet;JW.lsSet=lsSet;
 })(window.JW);
@@ -12480,7 +12487,7 @@ on:{
  start(s,t,H){st(s,t.dataset.v);H.act('start',{scenario:t.dataset.v})},
  say(s,t,H){if(s.live)s.live.draft=t.value},
  send(s,t,H){const L=s.live;if(!L)return;const v=(L.draft||'').trim();if(v.split(/\s+/).length<3){L.err='Say a full sentence, not one word.';H.act('send.blocked');return}L.err='';const sc=all(s).find(x=>x.id===L.id);L.log.push(['u',v]);L.you.push(v);L.draft='';
-  if(L.n<sc.turns.length){L.log.push(['b',sc.turns[L.n]]);L.n++;H.act('turn',{n:L.n})}else{L.log.push(['b',sc.end]);L.fin=true;const g=grade(L.you,crits(s)),bt=L.log.filter(m=>m[0]==='b').map(m=>m[1]);s.done.push({t:sc.t,pack:sc.pack,pct:g.pct,res:g.r,sm:summ(L.you,bt,g.r),note:''});L.di=s.done.length-1;H.act('finish',{scenario:sc.id,score:g.pct})}},
+  if(L.n<sc.turns.length){L.log.push(['b',sc.turns[L.n]]);L.n++;H.act('turn',{n:L.n})}else{L.log.push(['b',sc.end]);L.fin=true;const g=grade(L.you,crits(s)),bt=L.log.filter(m=>m[0]==='b').map(m=>m[1]);s.done.push({t:sc.t,pack:sc.pack,pct:g.pct,res:g.r,sm:summ(L.you,bt,g.r),note:''});L.di=s.done.length-1;H.act('finish',{scenario:sc.id,score:g.pct});try{JW.sync.send('call-practice',{scenario:sc.t,pack:sc.pack,score:g.pct,talk:s.done[s.done.length-1].sm.talk,questions:s.done[s.done.length-1].sm.q,nextStep:s.done[s.done.length-1].sm.next,missed:g.r.filter(x=>!x.hit).map(x=>x.c.n)})}catch(e){}}},
  pause(s,t,H){s.paused=s.live;s.live=null;H.act('pause')},
  resume(s,t,H){s.live=s.paused;s.paused=null;H.act('resume')},
  again(s,t,H){const id=s.live.id;s.live=null;st(s,id);H.act('again')},
