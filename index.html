@@ -1372,7 +1372,7 @@ RP.beginStep=async function(i,opts){
   const step=R.sess.steps[i];
   if(opts.fresh!==false&&R.ai&&R.mode!=='turn'&&!(R.A.replay&&R.aiAt===i)){R.ai.unmount();R.ai=mountPane(R.q('[data-r=aihost]'),R.sess,R.A,R.fill,R.snaps[i]);if(R.A.replay&&i>0)await R.replayTo(i,tok)}
   R.aiAt=-1;
-  R.q('[data-r=cap]').innerHTML='<b>'+esc(step.title)+'</b><small>'+esc(R.fill(step.say||''))+'</small>';
+  R.q('[data-r=cap]').innerHTML='<b>'+esc(step.title)+'</b><small>'+esc(R.fill(step.say||''))+'</small>';R.curTip=R.fill(step.say||step.title||'');R.tipPending=true;R.tipOff();
   R.setAct('<button class="stu-b" data-a="why">Why?</button> <button class="stu-b" data-a="askbox">Ask the instructor</button>');
   R.aistate('Working','');
   const ok=await R.playActions(step,tok);if(!ok)return;R.aiAt=i+1;
@@ -1386,24 +1386,34 @@ RP.playActions=async function(step,tok){const R=this;
 RP.stepEnd=function(i,tok){const R=this,st=R.sess.steps[i],last=i===R.sess.steps.length-1;
   if(R.mode==='watch'){R.done[i]=true;R.renderSteps();
     if(last){R.finish();return}
-    R.autoNext=setTimeout(()=>{if(tok===R.tok&&!R.paused)R.beginStep(i+1,{fresh:false});else if(tok===R.tok){R.waitResume=()=>R.beginStep(i+1,{fresh:false})}},R.speed>=50?5:1100/R.speed);
+    R.autoNext=setTimeout(()=>{if(tok===R.tok&&!R.paused)R.beginStep(i+1,{fresh:false});else if(tok===R.tok){R.waitResume=()=>R.beginStep(i+1,{fresh:false})}},R.speed>=50?5:3200/R.speed);
     return}
   R.setAct('<button class="stu-b" data-a="why">Why?</button> <button class="stu-b" data-a="askbox">Ask the instructor</button> <button class="stu-b" data-a="hint">Hint</button> <button class="stu-b" data-a="show">Show me the code</button> <button class="stu-b pr" data-a="check">'+(st.check?'Check my work':'Got it')+'</button>');
   R.msg(st.check?'Now you. Do the same in your workspace, then press <b>Check my work</b>.':'')};
 
 /* ---- one action ---- */
 const BASE={
-  wait:async(R,a,tok)=>R.sleep(a.ms||600,tok),
-  say:async(R,a,tok)=>{R.q('[data-r=cap]').innerHTML='<b>'+esc(R.sess.steps[R.i].title)+'</b><small>'+esc(R.fill(a.text||''))+'</small>';return R.sleep(500,tok)},
-  hl:async(R,a,tok)=>{const el=R.ai&&R.ai.el.querySelector(a.sel);if(el){await R.pulse(el,tok)}return true},
+  wait:async(R,a,tok)=>R.sleep((a.ms||600)*1.6,tok),
+  say:async(R,a,tok)=>{R.curTip=R.fill(a.text||'');R.tipPending=true;R.q('[data-r=cap]').innerHTML='<b>'+esc(R.sess.steps[R.i].title)+'</b><small>'+esc(R.fill(a.text||''))+'</small>';return R.sleep(1100,tok)},
+  hl:async(R,a,tok)=>{const el=R.ai&&R.ai.el.querySelector(a.sel);if(el){await R.pulse(el,tok,a.tip)}return true},
   act:async(R,a)=>{R.ai&&R.ai.ctx.act(a.type,a.p||{});return true}};
-RP.pulse=async function(el,tok){el.classList.add('stu-hl');try{el.scrollIntoView({block:'nearest'})}catch(e){}const ok=await this.sleep(520,tok);el.classList.remove('stu-hl');return ok};
+RP.tipOff=function(){var t=document.getElementById('stu-tip');if(t)t.remove()};
+RP.tipOn=function(el,text){var R=this;R.tipOff();if(!text||R.speed>=50)return;var r=el.getBoundingClientRect();if(!r.width&&!r.height)return;
+  var t=document.createElement('div');t.id='stu-tip';t.setAttribute('role','status');
+  t.style.cssText='position:fixed;z-index:99999;max-width:280px;background:#1b2140;color:#fff;font:500 13px/1.45 Inter,system-ui,sans-serif;padding:10px 12px;border-radius:10px;box-shadow:0 10px 30px rgba(10,14,40,.35);pointer-events:none';
+  var n=R.sess.steps.length;t.innerHTML='<div style="font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#a9b4ff;margin-bottom:3px">Step '+(R.i+1)+' of '+n+'</div>'+esc(text);
+  document.body.appendChild(t);var h=t.offsetHeight,w=t.offsetWidth,vw=window.innerWidth,vh=window.innerHeight;
+  var top=r.bottom+10;if(top+h>vh-8)top=Math.max(8,r.top-h-10);var left=Math.min(Math.max(8,r.left),vw-w-8);t.style.top=top+'px';t.style.left=left+'px'};
+RP.pulse=async function(el,tok,tip){const R=this;el.classList.add('stu-hl');try{el.scrollIntoView({block:'nearest'})}catch(e){}
+  var text=tip||(R.tipPending?R.curTip:'');R.tipPending=false;
+  if(text)R.tipOn(el,String(text));
+  const ok=await R.sleep(text?Math.min(5200,1500+String(text).length*26):1000,tok);el.classList.remove('stu-hl');R.tipOff();return ok};
 RP.helpers=function(pane,tok){const R=this;return{
   root:pane.el,ctx:pane.ctx,R,
   hl:el=>{el=typeof el==='string'?pane.el.querySelector(el):el;return el?R.pulse(el,tok):true},
   click:async sel=>{const el=typeof sel==='string'?pane.el.querySelector(sel):sel;if(!el)throw new Error('studio: missing '+sel);await R.pulse(el,tok);if(tok!==R.tok&&pane===R.ai)return false;el.click();return true},
   wait:ms=>R.sleep(ms,tok),
-  say:t=>{R.q('[data-r=cap]').innerHTML='<b>'+esc(R.sess.steps[R.i].title)+'</b><small>'+esc(R.fill(t))+'</small>'},
+  say:t=>{R.curTip=R.fill(t);R.tipPending=true;R.q('[data-r=cap]').innerHTML='<b>'+esc(R.sess.steps[R.i].title)+'</b><small>'+esc(R.fill(t))+'</small>'},
   act:(t,p)=>pane.ctx.act(t,p),
   typeInto:(el,text,o)=>R.typeInto(typeof el==='string'?pane.el.querySelector(el):el,text,tok,o),
   select:async(sel,v)=>{const el=pane.el.querySelector(sel);if(!el)return false;await R.pulse(el,tok);el.value=v;el.dispatchEvent(new Event('change',{bubbles:true}));return true},
@@ -1412,16 +1422,16 @@ RP.typeInto=async function(el,text,tok,o){const R=this;o=o||{};const pre=o.pre||
   const fire=()=>el.dispatchEvent(new Event('input',{bubbles:true}));
   if(!el)return false;
   if(R.speed>=50){el.value=pre+text+post;fire();return true}
-  const total=text.length,cps=Math.max(34,total/ (o.maxSec||40)),stepMs=36;let i=0;
+  const total=text.length,cps=Math.max(9,total/ (o.maxSec||40)),stepMs=36;let i=0;
   try{el.focus({preventScroll:true})}catch(e){}
   while(i<total){if(!(await R.gate(tok))||tok!==R.tok)return false;
-    let n=Math.max(1,Math.round(cps*R.speed*stepMs/1000*(0.7+Math.random()*.6)));
+    let n=Math.max(1,Math.round(cps*stepMs/1000*(0.7+Math.random()*.6)));
     let nx=Math.min(total,i+n);const nl=text.indexOf('\n',i);if(nl>=0&&nl<nx)nx=nl+1;
     i=nx;el.value=pre+text.slice(0,i)+post;fire();
     try{const p=pre.length+i;el.setSelectionRange(p,p)}catch(e){}
     if(o.follow!==false)el.scrollTop=Math.max(0,el.scrollHeight*(pre.length+i)/Math.max(1,(pre+text+post).length)-el.clientHeight/2);
     const wasNl=text.charAt(i-1)==='\n';
-    if(!(await R.sleep(stepMs+(wasNl?160:0),tok)))return false}
+    if(!(await R.sleep(Math.max(stepMs,(i-(i-n>0?i-n:0))*1000/cps*(0.7+Math.random()*.6))+(wasNl?260:0),tok)))return false}
   return true};
 RP.doAction=async function(a,tok){const R=this;
   if(BASE[a.do])return BASE[a.do](R,a,tok);
