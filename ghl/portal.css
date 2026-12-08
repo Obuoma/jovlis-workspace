@@ -1,13 +1,6 @@
 :root{--jv-navy:#0a1a44;--jv-royal:#2342a8;--jv-gold:#d4a843;--jv-pale:#f4f6fc}
-.bg-sidebar,.hr-drawer,.hr-drawer-body,.hr-drawer-body-content-wrapper,.hr-drawer-header,.hr-drawer-content{background:var(--jv-navy)!important}
-.hr-drawer .hr-text,.hr-drawer-body .text-body{color:#e8edfb}
-.app-sidebar-nav h2{background:transparent!important;opacity:1!important}
-.hr-drawer-body-content-wrapper button .hr-text{color:inherit}
-.text-on-sidebar,.app-sidebar-nav-item__link,.app-sidebar-nav h2{color:#e8edfb!important}
-.app-sidebar-nav h2{color:#8fa2dc!important;letter-spacing:.14em;text-transform:uppercase;font-size:11px!important}
-.app-sidebar-nav-item__link:hover{background:rgba(255,255,255,.08)!important}
-.app-sidebar-nav-item__link.bg-primary,.app-sidebar-nav-item__link.jv-active{background:var(--jv-royal)!important;color:#fff!important}
-body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){background:transparent!important}
+body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){background:transparent!important;color:inherit!important}
+.app-sidebar-nav-item__link.jv-active{background:var(--cp-brand-primary,#2342a8)!important;color:#fff!important}
 .app-sidebar-nav-item__link[href="/invoices"],.app-sidebar-nav-item__link[href="/estimates"],.app-sidebar-nav-item__link[href="/contracts"],.app-sidebar-nav-item__link[href="/shared-files"],.app-sidebar-nav-item__link[href="/appointments"],.app-sidebar-nav-item__link[href="/affiliates"],.app-sidebar-nav-item__link[href="/loyalty"]{display:none!important}
 .app-sidebar-group:has(.app-sidebar-nav-item__link[href="/invoices"]),.app-sidebar-group:has(.app-sidebar-nav-item__link[href="/shared-files"]){display:none!important}
 .jv-ico{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
