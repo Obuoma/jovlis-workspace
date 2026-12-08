@@ -1,6 +1,6 @@
 (function(){
 if(window.__jv)return;window.__jv=1;
-var LAB='https://obuoma.github.io/jovlis-workspace/?courses=va,sales,marketing,crm,automation&plan=advanced';
+var LAB='https://obuoma.github.io/jovlis-workspace/?courses=va,sales,marketing,crm,automation,coding&plan=advanced';
 function ic(d){return '<svg class="jv-ico" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'}
 var ITEMS=[
 ['lab','Practice Lab','M9 3h6M10 3v6L5 19a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-10V3'],
