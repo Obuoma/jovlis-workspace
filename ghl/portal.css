@@ -19,3 +19,4 @@ body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){back
 @media(max-width:700px){#jv-panel{padding:18px 16px}}
 
 #dashboard-stats-pending-invoices{display:none!important}
+#dashboard-middle-grid{display:none!important}

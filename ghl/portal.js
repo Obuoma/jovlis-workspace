@@ -10,9 +10,7 @@ var ITEMS=[
 ['career','Career Center','M3 8h18v12H3zM8 8V5h8v3M3 13h18'],
 ['tools','Tools Library','M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],
 ['calendar','My Calendar','M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
-['notes','My Notes','M5 3h14v18H5zM9 8h6M9 12h6M9 16h4'],
-['certificates','Certificates','M12 15a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM8.5 14l-1.5 7 5-3 5 3-1.5-7'],
-['profile','Profile & Settings','M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0']
+['notes','My Notes','M5 3h14v18H5zM9 8h6M9 12h6M9 16h4']
 ];
 var TOOLS=[
 ['Google Workspace','Docs, Sheets, Drive and Calendar for everyday admin.','https://workspace.google.com'],
