@@ -12,6 +12,8 @@ var ITEMS=[
 ['calendar','My Calendar','M4 6h16v14H4zM4 10h16M8 3v4M16 3v4'],
 ['notes','My Notes','M5 3h14v18H5zM9 8h6M9 12h6M9 16h4']
 ];
+var CAL_ID='AfhFpkj5zGxW6XFYVSnY';
+function calFrame(){return '<iframe class="jv-cal" src="https://api.leadconnectorhq.com/widget/booking/'+CAL_ID+'" style="height:calc(100vh - 330px);min-height:560px" loading="lazy"></iframe>'}
 var TOOLS=[
 ['Virtual Assistance',[
 ['Google Workspace','Docs, Sheets, Drive, Gmail and Calendar for everyday admin.','https://workspace.google.com'],
@@ -57,12 +59,12 @@ var TOOLS=[
 ];
 var PAGES={
 lab:function(){return '<h1>Practice Lab</h1><p class="jv-sub">Practise real work in a safe workspace. Your progress is saved as you go.</p><iframe title="Practice Lab" src="'+LAB+'" allow="microphone; autoplay; clipboard-write; fullscreen"></iframe><a class="jv-btn" target="_blank" rel="noopener" href="'+LAB+'">Open full screen</a>'},
-live:function(){return '<h1>Live Sessions</h1><p class="jv-sub">Your instructor-led sessions and recordings.</p><div class="jv-empty">No live sessions are scheduled yet.<br>When one is added you will see the date, time and join link here.</div>'},
+live:function(){return '<h1>Live Sessions</h1><p class="jv-sub">Book your instructor-led sessions. Your booking is saved in your JOVLIS account. After you book, use the Add to calendar option on the confirmation page or in your confirmation email to put it in Google Calendar, Apple Calendar or Outlook.</p>'+calFrame()},
 assignments:function(){return '<h1>Assignments</h1><p class="jv-sub">Assignments sit inside each lesson, so you can do them right after you learn the topic.</p><div class="jv-empty">Open a course, pick a lesson and look for the assignment at the end.<br><a class="jv-btn" href="/courses">Go to My Courses</a></div>'},
 messages:function(){return '<h1>Messages</h1><p class="jv-sub">Ask your instructor or the JOVLIS team a question.</p><div class="jv-empty">Use the chat button to start a conversation.<br><button class="jv-btn" id="jv-chat">Open chat</button></div>'},
 career:function(){return '<h1>Career Center</h1><p class="jv-sub">Turn what you learn into paid work.</p><div class="jv-grid"><div class="jv-card"><b>Build your portfolio</b><span>Save your best Practice Lab work and course assignments as proof of skill.</span></div><div class="jv-card"><b>Prepare your profile</b><span>Write a clear one-page CV and a short profile for freelance platforms.</span></div><div class="jv-card"><b>Practise client conversations</b><span>Use the Practice Lab to rehearse calls, briefs and hand-offs.</span><a href="#jv-lab">Open Practice Lab</a></div></div>'},
 tools:function(){return '<h1>Tools Library</h1><p class="jv-sub">The tools used across JOVLIS courses. Each link goes to the tool\'s main site, where you can usually start on a free plan or trial and practise. Plans and pricing change, so check each site. Your course may use a different tool for some exercises, and the lessons will say so.</p>'+TOOLS.map(function(g){return '<h2 class="jv-h2">'+g[0]+'</h2><div class="jv-grid">'+g[1].map(function(t){return '<div class="jv-card"><b>'+t[0]+'</b><span>'+t[1]+'</span><a target="_blank" rel="noopener" href="'+t[2]+'">Open site</a></div>'}).join('')+'</div>'}).join('')},
-calendar:function(){return '<h1>My Calendar</h1><p class="jv-sub">Your sessions, deadlines and study plan.</p><div class="jv-empty">Nothing scheduled yet. Live sessions and deadlines will show here.</div>'},
+calendar:function(){return '<h1>My Calendar</h1><p class="jv-sub">Book a session, then add it to your own calendar. After you book, use the Add to calendar option on the confirmation page or in your confirmation email to put it in Google Calendar, Apple Calendar or Outlook.</p>'+calFrame()},
 notes:function(){return '<h1>My Notes</h1><p class="jv-sub">Write down what you learn. Notes are saved on this device.</p><textarea id="jv-notes" placeholder="Start typing..."></textarea>'},
 certificates:function(){return '<h1>Certificates</h1><p class="jv-sub">Finish a course to earn your JOVLIS certificate.</p><div class="jv-empty">Your certificates will appear here once you complete a course.<br><a class="jv-btn" href="/courses">Continue learning</a></div>'},
 profile:function(){return '<h1>Profile & Settings</h1><p class="jv-sub">Update your name, photo and password.</p><div class="jv-empty">Use the round profile button at the top right of the page.</div>'}
