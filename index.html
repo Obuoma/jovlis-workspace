@@ -12368,6 +12368,60 @@ on:{open(s,t,H){s.open=t.value;s.err='';H.act('open',{id:s.open})},tag(s,t,H){(s
  savesum(s,t,H){const n=s.summary.trim().split(/\s+/).filter(Boolean).length;if(n<15){s.err='Write at least a couple of full sentences: the pain, the next step and who decides.';H.act('summary.short',{words:n});return}s.err='';s.saved[s.open]=1;H.act('summary',{call:s.open,words:n})},
  futext(s,t,H){s.fu.text=t.value;H.act('followup.draft')},fudue(s,t,H){s.fu.due=t.value;H.act('followup.due',{due:t.value})},
  mkfu(s,t,H){if(!s.fu.text.trim()){s.err='Describe the follow-up task.';H.act('followup.blocked');return}s.err='';H.act('followup',{call:s.open,text:s.fu.text,due:s.fu.due});H.toast('Follow-up created');s.fu.text=''}}});
+/* Call Practice Studio: dark AI roleplay dashboard (practice tool, scripted buyers, your own sessions only) */
+(function(){
+const SX=JW.sx,esc=SX.esc;
+const PACKS={out:'Outbound',obj:'Objection handling',comp:'Competitive',inb:'Inbound'};
+const SC=[
+ {id:'o1',pack:'out',t:'Cold call a clinic owner',bot:'Dana Reyes',role:'Owner, Harbour Dental',lvl:'Easy',min:4,open:'Harbour Dental, this is Dana.',turns:['Sorry, who is this? I am between patients.','We get a few calls like this. What does it actually do?','Fine, I have two minutes. Tell me how it would work for us.'],end:'OK, send me something and we can talk next week.'},
+ {id:'o2',pack:'out',t:'Get past the gatekeeper',bot:'Tom Willis',role:'Office manager, Brightpath Legal',lvl:'Medium',min:5,open:'Brightpath Legal, Tom speaking.',turns:['She is not available. Can I take a message?','What is this regarding exactly?','I can pass it on, but she does not take sales calls.'],end:'Leave your number and I will see what I can do.'},
+ {id:'b1',pack:'obj',t:'We have no budget',bot:'Ravi Menon',role:'Ops lead, Northline Support',lvl:'Medium',min:5,open:'Ravi here. I only have a few minutes.',turns:['Honestly we have no budget for this right now.','Everything costs money. Why would this be different?','Maybe. I would need my director to agree.'],end:'Send the details and I will raise it on Monday.'},
+ {id:'b2',pack:'obj',t:'Send me an email',bot:'Megan Cole',role:'Practice manager',lvl:'Easy',min:3,open:'Megan speaking.',turns:['Can you just email me something?','I get a lot of emails. What would be in it?','OK, but keep it short.'],end:'Fine. Try Thursday morning.'},
+ {id:'c1',pack:'comp',t:'We already use a competitor',bot:'Priya Shah',role:'Head of Sales, Kite Logistics',lvl:'Hard',min:6,open:'Priya Shah.',turns:['We already use another provider and we are happy.','What would you do better than them?','What happens if we switch and it goes wrong?'],end:'I will think about it. No promises.'},
+ {id:'i1',pack:'inb',t:'Handle an upset inbound caller',bot:'Colin Ward',role:'Customer, order delayed',lvl:'Hard',min:5,open:'Finally, someone picks up. My order is a week late.',turns:['I do not want excuses, I want a date.','That is not good enough. Who can fix this?','Alright. What happens next?'],end:'I will wait for your message today.'}];
+const CRIT=[
+ {k:'open',n:'Clear opening',w:2,any:['i am calling','i\'m calling','my name','this is','calling from','reason for','quick'],h:'Say who you are and why you are calling in one sentence.'},
+ {k:'ask',n:'Asks a good question',w:3,any:['?','what ','how ','who ','when ','tell me'],h:'Ask an open question and listen.'},
+ {k:'ack',n:'Acknowledges the concern',w:3,any:['understand','makes sense','fair','appreciate','i hear','sounds like','good point','sorry'],h:'Say you heard them before you answer.'},
+ {k:'next',n:'Agrees a next step',w:2,any:['tomorrow','today','monday','tuesday','wednesday','thursday','friday','next week','at ','book','send you','calendar'],h:'End with a day and an action.'}];
+const TABS=[['prac','Practice'],['bots','Buyer bots'],['score','Scorecards'],['ana','Analytics'],['play','Playlists']];
+function grade(lines){const txt=lines.map(l=>l.toLowerCase()).join(' ');const r=CRIT.map(c=>{const hit=c.any.some(a=>txt.indexOf(a)>-1);return{c,hit}});const tot=CRIT.reduce((a,c)=>a+c.w,0),got=r.reduce((a,x)=>a+(x.hit?x.c.w:0),0);return{r,pct:Math.round(got/tot*100)}}
+SX.mk({id:'callsim',tool:'cs',name:'Call Practice Studio',short:'Call Practice',icon:'phone',order:70,vars:'--ink:#e9ecf3;--paper:#0a0c11;--line:#222733;--mut:#8b93a6;--main:#7c5cff;--soft:#1a1733',
+css:`.cs{min-height:100%}.cs .nav{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line);overflow-x:auto}.cs .nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--mut);padding:11px 12px;border-radius:0;white-space:nowrap}.cs .nav button.on{color:#fff;border-bottom-color:var(--main)}
+.cs .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;padding:14px}.cs .cd{background:#12151d;border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px}.cs .cd b{color:#fff}.cs .tg{font-size:11px;border:1px solid var(--line);border-radius:99px;padding:2px 8px;color:var(--mut)}
+.cs .packs{display:flex;gap:8px;padding:14px 14px 0;flex-wrap:wrap}.cs .packs button{border:1px solid var(--line);background:#12151d;color:var(--mut);border-radius:99px;padding:5px 12px}.cs .packs button.on{background:var(--main);border-color:var(--main);color:#fff}
+.cs .call{display:grid;grid-template-columns:1fr;gap:0;max-width:760px;margin:0 auto}.cs .bub{margin:8px 14px;padding:10px 12px;border-radius:12px;max-width:80%;line-height:1.4}.cs .bub.b{background:#171b26;border:1px solid var(--line)}.cs .bub.u{background:var(--main);color:#fff;margin-left:auto}
+.cs .who{display:flex;gap:10px;align-items:center;padding:14px;border-bottom:1px solid var(--line)}.cs .av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,#7c5cff,#27c4f5);display:grid;place-items:center;color:#fff;font-weight:700}
+.cs .big{font-size:42px;font-weight:700;color:#fff}.cs .bar{height:8px;border-radius:99px;background:#1b2030;overflow:hidden}.cs .bar i{display:block;height:100%;background:var(--main)}
+.cs input,.cs textarea,.cs select{background:#0f1218;color:var(--ink);border:1px solid var(--line)}.cs .kp{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px}.cs .kp div{background:#12151d;border:1px solid var(--line);border-radius:12px;padding:12px}.cs .kp small{color:var(--mut)}.cs .kp b{display:block;font-size:24px;color:#fff}
+.cs .rw{display:flex;gap:10px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line)}.cs .rw .sp{flex:1}`,
+init(){return{tab:'prac',pack:'out',live:null,done:[],lib:{}}},
+view(s,H){
+ const nav='<div class="nav">'+TABS.map(t=>'<button data-a="tab" data-v="'+t[0]+'" data-g="cs-tab-'+t[0]+'"'+(s.tab===t[0]?' class="on"':'')+'>'+t[1]+'</button>').join('')+'</div>';
+ const hd='<div class="hd"><span class="wm">Call Practice</span><span class="pr">Practice tool</span><span class="sp"></span><span class="chip gray">'+s.done.length+' calls done</span></div>';
+ let b='';
+ if(s.live){const L=s.live,sc=SC.find(x=>x.id===L.id);
+  if(L.fin){const g=grade(L.you);b='<div class="call"><div class="who"><div class="av">'+esc(sc.bot[0])+'</div><div><b>'+esc(sc.t)+'</b><div class="mut">Call finished</div></div></div><div class="pg"><div class="big">'+g.pct+'%</div><div class="bar"><i style="width:'+g.pct+'%"></i></div></div>'
+   +g.r.map(x=>'<div class="rw"><span>'+(x.hit?'&#10003;':'&#9675;')+'</span><span class="sp">'+x.c.n+'</span><span class="mut">'+(x.hit?'Done':esc(x.c.h))+'</span></div>').join('')
+   +'<div class="pg"><button class="btn" data-a="again" data-g="cs-again">Try again</button> <button class="btn ghost" data-a="back" data-g="cs-back">Back to packs</button></div></div>'}
+  else b='<div class="call"><div class="who"><div class="av">'+esc(sc.bot[0])+'</div><div><b>'+esc(sc.bot)+'</b><div class="mut">'+esc(sc.role)+' · '+esc(sc.t)+'</div></div><span class="sp"></span><button class="btn ghost" data-a="back" data-g="cs-hangup">Hang up</button></div>'
+   +L.log.map(m=>'<div class="bub '+m[0]+'">'+esc(m[1])+'</div>').join('')
+   +'<div class="pg"><div class="row"><input class="sp" data-i="say" data-g="cs-say" placeholder="What do you say?" value="'+esc(L.draft||'')+'"><button class="btn" data-a="send" data-g="cs-send">Send</button></div>'+(L.err?'<div class="msg bad">'+esc(L.err)+'</div>':'')+'</div></div>'}
+ else if(s.tab==='prac'){b='<div class="packs">'+Object.keys(PACKS).map(k=>'<button data-a="pack" data-v="'+k+'" data-g="cs-pack-'+k+'"'+(s.pack===k?' class="on"':'')+'>'+PACKS[k]+'</button>').join('')+'</div><div class="g">'+SC.filter(x=>x.pack===s.pack).map(x=>'<div class="cd"><b>'+esc(x.t)+'</b><div class="mut">'+esc(x.bot)+', '+esc(x.role)+'</div><div><span class="tg">'+x.lvl+'</span> <span class="tg">'+x.min+' min</span></div><button class="btn" data-a="start" data-v="'+x.id+'" data-g="cs-start-'+x.id+'">Start call</button></div>').join('')+'</div>'}
+ else if(s.tab==='bots')b='<div class="g">'+SC.map(x=>'<div class="cd"><div class="who" style="padding:0;border:0"><div class="av">'+esc(x.bot[0])+'</div><div><b>'+esc(x.bot)+'</b><div class="mut">'+esc(x.role)+'</div></div></div><div class="mut">Opens with: "'+esc(x.open)+'"</div><span class="tg" style="align-self:flex-start">'+x.lvl+'</span></div>').join('')+'</div>';
+ else if(s.tab==='score')b='<div class="pg"><div class="mut">Every call is scored on these four points. Weights show how much each is worth.</div></div>'+CRIT.map(c=>'<div class="rw"><b class="sp">'+c.n+'</b><span class="tg">weight '+c.w+'</span><span class="mut">'+esc(c.h)+'</span></div>').join('');
+ else if(s.tab==='ana'){const n=s.done.length,avg=n?Math.round(s.done.reduce((a,d)=>a+d.pct,0)/n):0,best=n?Math.max.apply(null,s.done.map(d=>d.pct)):0;b='<div class="kp"><div><small>Calls</small><b>'+n+'</b></div><div><small>Average score</small><b>'+(n?avg+'%':'-')+'</b></div><div><small>Best</small><b>'+(n?best+'%':'-')+'</b></div></div>'+(n?s.done.slice().reverse().map(d=>'<div class="rw"><span class="sp">'+esc(d.t)+'</span><b>'+d.pct+'%</b></div>').join(''):'<div class="pg mut">No calls yet. Finish a practice call and your results show here.</div>')}
+ else b='<div class="g">'+[['Opening lines','Outbound and gatekeeper calls'],['Handling "no budget"','Objection handling'],['Staying calm','Upset inbound callers']].map(p=>'<div class="cd"><b>'+p[0]+'</b><div class="mut">'+p[1]+'</div><button class="btn ghost" data-a="plgo" data-v="'+p[0]+'" data-g="cs-pl">'+(s.lib[p[0]]?'Saved':'Save to my list')+'</button></div>').join('')+'</div>';
+ return'<div class="cs">'+hd+nav+'<div class="scroll">'+b+'</div></div>'},
+on:{tab(s,t,H){s.tab=t.dataset.v;s.live=null;H.act('tab',{tab:s.tab})},pack(s,t,H){s.pack=t.dataset.v;H.act('pack',{pack:s.pack})},
+ start(s,t,H){const sc=SC.find(x=>x.id===t.dataset.v);s.live={id:sc.id,log:[['b',sc.open]],you:[],n:0,draft:'',err:''};H.act('start',{scenario:sc.id})},
+ say(s,t,H){if(s.live)s.live.draft=t.value},
+ send(s,t,H){const L=s.live;if(!L)return;const v=(L.draft||'').trim();if(v.split(/\s+/).length<3){L.err='Say a full sentence, not one word.';H.act('send.blocked');return}L.err='';const sc=SC.find(x=>x.id===L.id);L.log.push(['u',v]);L.you.push(v);L.draft='';
+  if(L.n<sc.turns.length){L.log.push(['b',sc.turns[L.n]]);L.n++;H.act('turn',{n:L.n})}else{L.log.push(['b',sc.end]);L.fin=true;const g=grade(L.you);s.done.push({t:sc.t,pct:g.pct});H.act('finish',{scenario:sc.id,score:g.pct})}},
+ again(s,t,H){const id=s.live.id;s.live=null;on_start(s,id,H)},back(s,t,H){s.live=null;H.act('back')},plgo(s,t,H){s.lib[t.dataset.v]=1;H.act('save',{name:t.dataset.v})}}});
+function on_start(s,id,H){const sc=SC.find(x=>x.id===id);s.live={id:id,log:[['b',sc.open]],you:[],n:0,draft:'',err:''}}
+})();
+
 /* E-sign */
 const clean=e=>/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(e||'');
 SX.mk({id:'esign',tool:'sign',name:'E-sign (practice)',short:'E-sign',icon:'doc',order:76,vars:'--ink:#17233a;--paper:#fff;--line:#dde4ee;--mut:#5b6b85;--main:#1c7ed6;--soft:#e7f1fc',
