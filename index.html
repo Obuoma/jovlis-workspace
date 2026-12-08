@@ -14471,7 +14471,16 @@ const VT=JW.vat,esc=VT.esc,T=VT.tut;
 /* ================= DRIVE ================= */
 const F=(id,n,t,p,o)=>Object.assign({id,n,t,p,sh:[],acc:'restricted',conf:false},o||{});
 VT.mk({id:'drive',tool:'drive',name:'Drive (practice)',short:'Drive',icon:'archive',order:66,vars:'--ink:#1f1f1f;--paper:#fff;--line:#e0e3e7;--mut:#5f6368;--main:#1a73e8;--soft:#e8f0fe',
-css:`.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.hd .wm{color:#1a73e8}
+shell(h){return'<div class="gtop"><span class="glg"><i class="gd"></i>Drive</span><span class="gsr">Search in Drive</span><span class="gav">A</span></div><div class="gbd"><div class="gsb"><div class="gnew">+ New</div><div class="gi on">My Drive</div><div class="gi">Computers</div><div class="gi">Shared with me</div><div class="gi">Recent</div><div class="gi">Starred</div><div class="gi">Trash</div></div><div class="gmn">'+h+'</div></div>'},
+css:`&{font-family:"Google Sans",Roboto,"Segoe UI",Arial,sans-serif}
+.gd{width:26px;height:22px;background:conic-gradient(from 210deg at 50% 60%,#0066da 0 120deg,#00ac47 0 240deg,#ffba00 0)}
+.gtop{display:flex;align-items:center;gap:16px;padding:8px 16px;flex:none}.glg{display:flex;align-items:center;gap:10px;font-size:22px;color:#5f6368;width:200px}
+.gsr{flex:1;max-width:660px;background:#e9eef6;border-radius:24px;padding:11px 20px;color:#5f6368;font-size:16px}.gav{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#1a73e8;color:#fff;display:grid;place-items:center;font-weight:600}
+.gbd{display:flex;flex:1;min-height:0}.gsb{width:216px;flex:none;padding:4px 12px;display:flex;flex-direction:column;gap:2px;font-size:14px;color:#1f1f1f}.gsb>*{flex:none}
+.gnew{background:#c2e7ff;border-radius:16px;padding:16px 22px;font-weight:600;width:max-content;margin:4px 0 14px}.gi{padding:7px 14px;border-radius:0 20px 20px 0;margin-left:-12px;padding-left:26px}.gi:hover{background:#0000000d}.gi.on{background:#c2e7ff;font-weight:700}
+.gmn{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:16px;margin:0 12px 12px 0;overflow:hidden;border:1px solid #e0e3e7}.hd .pr,.hd .wm{display:none}
+
+.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.hd .wm{color:#1a73e8}
 .bc{padding:8px 14px;color:var(--mut);display:flex;gap:6px;flex-wrap:wrap;align-items:center}.bc button{border:0;background:none;color:var(--main);font-weight:600;padding:0}
 .fr{display:grid;grid-template-columns:24px 1fr 110px 90px;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);align-items:center;cursor:pointer}.fr:hover,.fr.sel{background:var(--soft)}
 .ic{font-size:16px}.dlg{position:absolute;inset:0;background:rgba(32,33,36,.5);display:flex;justify-content:center;align-items:flex-start;padding:20px;overflow:auto;z-index:5}
@@ -14545,7 +14554,12 @@ function calc(s,f,d){const strs=[];f=f.replace(/"([^"]*)"/g,(m,x)=>{strs.push(x)
  try{const r=new Function('R','C','fn','with(fn){return('+f+')}')(R,C,fn);return typeof r==='number'&&!isFinite(r)?'#DIV/0!':r}catch(e){return'#ERROR!'}}
 const show=v=>typeof v==='number'?(Math.round(v*100)/100).toLocaleString('en-US'):String(v);
 VT.mk({id:'sheets',tool:'sheets',name:'Sheets (practice)',short:'Sheets',icon:'sheet',order:67,vars:'--ink:#202124;--paper:#fff;--line:#d9dce0;--mut:#5f6368;--main:#188038;--soft:#e6f4ea',
-css:`.hd{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}.hd .wm{color:#188038}
+shell(h){return'<div class="gtop"><span class="glg"><i class="gsx"></i>Client invoices, July</span><span class="gav">A</span></div><div class="gmenu"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Data</span><span>Tools</span><span>Extensions</span><span>Help</span></div><div class="gmn2">'+h+'</div>'},
+css:`&{font-family:"Google Sans",Roboto,"Segoe UI",Arial,sans-serif}
+.gtop{display:flex;align-items:center;gap:12px;padding:6px 16px 0;flex:none}.glg{display:flex;align-items:center;gap:10px;font-size:18px;color:#202124}.gsx{width:22px;height:28px;border-radius:3px;background:#0f9d58;display:inline-block}.gav{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#1a73e8;color:#fff;display:grid;place-items:center;font-weight:600}
+.gmenu{display:flex;gap:2px;padding:0 10px 4px 52px;font-size:13px;color:#202124;flex:none}.gmenu span{padding:3px 8px;border-radius:4px}.gmenu span:hover{background:#0000000d}.vt-sheets>.gmn2>.hd{display:none}.gmn2{flex:1;min-height:0;display:flex;flex-direction:column}.hd .pr,.hd .wm{display:none}
+
+.hd{display:flex;gap:10px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line)}.hd .wm{color:#188038}
 .fx{display:flex;gap:8px;align-items:center;padding:6px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.fx input.f{flex:1;min-width:140px;font-family:var(--mono,monospace)}.ref{font-family:monospace;font-weight:700;width:36px}
 .gw{overflow:auto;flex:1;min-height:0}table.g{width:max-content;min-width:100%;border-collapse:collapse;font-size:12.5px}table.g th{background:#f8f9fa;text-align:center;font-size:11px;color:var(--mut);position:sticky;top:0;border:1px solid var(--line);text-transform:none;padding:3px 6px}
 table.g td{border:1px solid var(--line);padding:3px 7px;min-width:78px;height:22px;cursor:cell;white-space:nowrap}table.g td.rh{background:#f8f9fa;color:var(--mut);text-align:center;min-width:26px}
@@ -14672,7 +14686,16 @@ const seed=()=>[
 const words=t=>String(t||'').trim().split(/\s+/).filter(Boolean).length;
 const mail=(s,id)=>s.emails.find(e=>e.id===id);
 VT.mk({id:'vinbox',tool:'inbox',name:'Mail Triage (practice)',short:'Mail Triage',icon:'mail',order:60,vars:'--ink:#1d2433;--paper:#fff;--line:#dfe4ee;--mut:#5f6b82;--main:#5b4bdb;--soft:#eeebff',
-css:`.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.hd .wm{color:var(--main)}
+shell(h){return'<div class="gtop"><span class="glg"><i class="gm"></i>Gmail</span><span class="gsr">Search mail</span><span class="gav">A</span></div><div class="gbd"><div class="gsb"><div class="gnew">&#9998; Compose</div><div class="gi on">Inbox</div><div class="gi">Starred</div><div class="gi">Snoozed</div><div class="gi">Sent</div><div class="gi">Drafts</div><div class="gi">More</div></div><div class="gmn">'+h+'</div></div>'},
+css:`&{font-family:"Google Sans",Roboto,"Segoe UI",Arial,sans-serif;background:#f6f8fc}
+.gm{width:28px;height:20px;border-radius:3px;background:#fff;border:2px solid #ea4335;box-sizing:border-box}
+.gtop{display:flex;align-items:center;gap:16px;padding:8px 16px;flex:none}.glg{display:flex;align-items:center;gap:10px;font-size:22px;color:#5f6368;width:200px}
+.gsr{flex:1;max-width:660px;background:#eaf1fb;border-radius:24px;padding:11px 20px;color:#5f6368;font-size:16px}.gav{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#1a73e8;color:#fff;display:grid;place-items:center;font-weight:600}
+.gbd{display:flex;flex:1;min-height:0}.gsb{width:216px;flex:none;padding:4px 12px;display:flex;flex-direction:column;gap:2px;font-size:14px;color:#1f1f1f}.gsb>*{flex:none}
+.gnew{background:#c2e7ff;border-radius:16px;padding:16px 22px;font-weight:600;width:max-content;margin:4px 0 14px}.gi{padding:7px 14px;border-radius:0 20px 20px 0;margin-left:-12px;padding-left:26px}.gi:hover{background:#0000000d}.gi.on{background:#c2e7ff;font-weight:700}
+.gmn{flex:1;min-width:0;display:flex;flex-direction:column;background:#fff;border-radius:16px;margin:0 12px 12px 0;overflow:hidden;border:0}.hd .pr,.hd .wm{display:none}
+
+.hd{display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}.hd .wm{color:var(--main)}
 .tabs{display:flex;gap:2px;padding:0 14px;border-bottom:1px solid var(--line)}.tabs button{border:0;background:none;padding:8px 12px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent}.tabs button.on{color:var(--main);border-color:var(--main)}
 .lay{display:grid;grid-template-columns:minmax(170px,.95fr) 1.5fr;flex:1;min-height:0}.lst{border-right:1px solid var(--line);overflow:auto}
 .mr{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:8px 12px}.mr.on{background:var(--soft)}.mr b{display:block;font-size:12.5px}.mr span{font-size:12px;color:var(--mut)}
