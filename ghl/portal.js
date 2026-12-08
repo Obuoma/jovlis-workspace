@@ -60,7 +60,7 @@ function build(){
  after.parentNode.insertBefore(sec,after.nextSibling);
 }
 document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a');if(!a)return;
- if(a.hasAttribute('data-jv')){e.preventDefault();e.stopPropagation();location.hash='jv-'+a.getAttribute('data-jv');var dr=document.querySelector('.hr-drawer-mask');route();return}
+ if(a.hasAttribute('data-jv')){e.preventDefault();e.stopPropagation();location.hash='jv-'+a.getAttribute('data-jv');route();var dm=document.querySelector('.hr-drawer-mask');if(dm)dm.click();return}
  if(a.closest('nav.app-sidebar-nav')||a.getAttribute('href')==='/courses'||a.getAttribute('href')==='/dashboard'){hide()}
 },true);
 window.addEventListener('hashchange',route);window.addEventListener('resize',geom);

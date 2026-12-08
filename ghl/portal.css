@@ -24,3 +24,5 @@ body.jv-open .app-sidebar-nav-item__link.router-link-active:not(.jv-active){back
 #jv-panel textarea{width:100%;max-width:760px;min-height:260px;border:1px solid #d5dcf2;border-radius:12px;padding:14px;font:15px/1.7 Inter,Arial,sans-serif;box-sizing:border-box;background:#fff}
 #jv-panel iframe{width:100%;height:calc(100vh - 210px);min-height:420px;border:1px solid #d5dcf2;border-radius:12px;background:#fff}
 @media(max-width:700px){#jv-panel{padding:18px 16px}}
+
+#dashboard-stats-pending-invoices{display:none!important}
