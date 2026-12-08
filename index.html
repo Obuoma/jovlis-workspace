@@ -14098,33 +14098,69 @@ const seed=(sts)=>{const T=[
  return T.map((x,i)=>({id:'t'+i,t:x[0],who:x[1],due:x[2],pri:x[3],st:sts[Math.min(x[4],sts.length-1)],done:x[4]===3,desc:'',subs:[],cm:[],lab:[],cf:{},est:'',chk:[]}))};
 const find=(s,id)=>s.tasks.find(t=>t.id===id);
 const addTask=(s,H,title,st,extra)=>{title=String(title||'').trim();if(!title){return}const t={id:VT.uid('t'),t:title,who:'',due:null,pri:'med',st:st||s.sts[0],done:false,desc:'',subs:[],cm:[],lab:[],cf:{},est:'',chk:[]};Object.assign(t,extra||{});s.tasks.push(t);s.sel=t.id;H.act('task.add',{id:t.id,title});return t};
-const fire=(s,H,t)=>{if(s.rule&&t.st===s.sts[s.sts.length-1]){t.done=true;H.act('rule.fired',{id:t.id});H.toast('Rule ran: marked "'+t.t+'" complete')}};
+const fire=(s,H,t)=>{if(s.rule&&t.st===(s.sts.indexOf('Done')>=0?'Done':s.sts[s.sts.length-1])){t.done=true;H.act('rule.fired',{id:t.id});H.toast('Rule ran: marked "'+t.t+'" complete')}};
 
 /* ============ TRELLO ============ */
-const tVars='--ink:#172b4d;--paper:#fff;--line:#dfe1e6;--mut:#6b778c;--main:#0c66e4;--soft:#e9f2ff';
-VT.mk({id:'trello',tool:'trello',name:'Trello (practice)',short:'Trello',icon:'board',order:61,vars:tVars,
-css:`&{background:#0079bf}.top{display:flex;gap:10px;align-items:center;padding:8px 12px;background:rgba(0,0,0,.25);color:#fff}
-.lists{display:flex;gap:10px;padding:12px;overflow:auto;flex:1;align-items:flex-start}
-.list{background:#ebecf0;border-radius:10px;width:236px;flex:none;padding:8px;display:flex;flex-direction:column;gap:7px;max-height:100%}
-.list h4{margin:2px 4px;font-size:13px;color:#172b4d}
-.card{background:#fff;border-radius:8px;padding:8px 9px;box-shadow:0 1px 0 rgba(9,30,66,.25);cursor:pointer;display:flex;flex-direction:column;gap:5px;font-size:13px;border:0;text-align:left}
-.card:hover{background:#f4f5f7}.lb{display:inline-block;height:8px;width:38px;border-radius:4px}
-.meta{display:flex;gap:6px;font-size:11px;color:#5e6c84;align-items:center;flex-wrap:wrap}
-.meta .due{padding:1px 5px;border-radius:4px;background:#eee}.meta .due.late{background:#ec9488;color:#4b0d0d}.meta .due.done{background:#61bd4f;color:#fff}
-.add input{width:100%;box-sizing:border-box}
-.modal{position:absolute;inset:0;background:rgba(9,30,66,.55);display:flex;justify-content:center;align-items:flex-start;padding:16px;overflow:auto}
-.mbox{background:#f4f5f7;border-radius:12px;max-width:560px;width:100%;padding:16px;display:flex;flex-direction:column;gap:10px;color:#172b4d}
-.mbox h3{margin:0}.sec{display:flex;flex-direction:column;gap:5px}.sec label{font-size:11px;font-weight:700;color:#5e6c84;text-transform:uppercase}
-.ck{display:flex;gap:6px;align-items:center}
+const tVars='--ink:#172b4d;--paper:#fff;--line:#dfe1e6;--mut:#626f86;--main:#0c66e4;--soft:#e9f2ff';
+const T_LAB={'#61bd4f':'Green','#f2d600':'Yellow','#ff9f1a':'Orange','#eb5a46':'Red','#c377e0':'Purple','#0079bf':'Blue'};
+const T_COL=['#1f845a','#c25100','#8270db','#0c66e4'];
+const tav=(n,sz)=>n?'<span class="av" style="background:'+T_COL[(PEOPLE.indexOf(n)+4)%4]+(sz?';width:'+sz+'px;height:'+sz+'px;font-size:'+Math.round(sz*.4)+'px':'')+'" title="'+esc(nm(n))+'">'+esc(ini(n))+'</span>':'';
+VT.mk({id:'trello',tool:'trello',name:'Trello',short:'Trello',icon:'board',order:61,vars:tVars,
+css:`&{background:linear-gradient(135deg,#0c66e4,#1d7afc 45%,#579dff);font-family:"Segoe UI",-apple-system,system-ui,Roboto,"Helvetica Neue",sans-serif}
+.nav{display:flex;gap:4px;align-items:center;padding:0 10px;height:48px;background:#fff;border-bottom:1px solid #dcdfe4;color:#44546f;flex:none;font-size:14px}
+.nav .logo{display:flex;align-items:center;gap:6px;font-weight:800;color:#0c66e4;font-size:19px;letter-spacing:-.5px;margin-right:6px;padding:0 6px}
+.nav .logo i{width:18px;height:18px;border-radius:4px;background:#0c66e4;display:inline-block;position:relative}.nav .logo i:before,.nav .logo i:after{content:"";position:absolute;top:3px;width:4px;background:#fff;border-radius:1px}.nav .logo i:before{left:3px;height:11px}.nav .logo i:after{right:3px;height:7px}
+.nav .nb{padding:6px 10px;border-radius:4px;color:#44546f;white-space:nowrap}.nav .nb:hover{background:#091e420f}.nav .create{background:#0c66e4;color:#fff;padding:6px 12px;border-radius:4px;font-weight:500;margin-left:4px}
+.nav .search{margin-left:auto;display:flex;align-items:center;border:1px solid #8590a2;border-radius:4px;padding:5px 10px;width:200px;color:#626f86;font-size:13px;background:#fff}
+.nav .av{margin-left:8px}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;color:#fff;font-size:11px;font-weight:600;flex:none}
+.bh{display:flex;align-items:center;gap:8px;padding:10px 14px;background:#0000003d;color:#fff;flex:none;backdrop-filter:blur(3px)}
+.bh h2{margin:0;font-size:18px;font-weight:700;padding:4px 8px;border-radius:4px}.bh .bb{padding:5px 10px;border-radius:4px;background:#ffffff29;color:#fff;font-size:14px;font-weight:500;border:0}
+.bh .bb.on{background:#fff;color:#172b4d}.bh .sp{flex:1}.bh .share{background:#fff;color:#172b4d;padding:6px 12px;border-radius:4px;font-weight:500;font-size:14px}
+.bh .btn{color:#fff}.bh .rulebtn{background:#ffffff29;color:#fff;border:0;border-radius:4px;padding:5px 10px;font-weight:500;cursor:pointer;font:inherit;font-size:14px}.bh .rulebtn:hover{background:#ffffff3d}.bh .rulebtn.on{background:#fff;color:#0c66e4}
+.lists{display:flex;gap:8px;padding:12px;overflow:auto;flex:1;align-items:flex-start}
+.list{background:#f1f2f4;border-radius:12px;width:272px;flex:none;padding:8px 8px 4px;display:flex;flex-direction:column;gap:8px;max-height:100%;box-shadow:0 1px 1px #091e4240,0 0 1px #091e424f}
+.list .lh{display:flex;align-items:center;padding:4px 6px 0 8px}.list h4{margin:0;font-size:14px;font-weight:600;color:#172b4d;flex:1}.list .dots{color:#44546f;padding:2px 6px;border-radius:4px;letter-spacing:1px}
+.cards{display:flex;flex-direction:column;gap:8px;overflow:auto;padding:2px}
+.card{background:#fff;border-radius:8px;padding:8px 12px 6px;box-shadow:0 1px 1px #091e4240,0 0 1px #091e424f;cursor:pointer;display:flex;flex-direction:column;gap:6px;font-size:14px;border:0;text-align:left;color:#172b4d;font-family:inherit}
+.card:hover{background:#f7f8f9;outline:2px solid #388bff;outline-offset:-2px}
+.lbs{display:flex;gap:4px;flex-wrap:wrap}.lb{display:inline-block;height:8px;min-width:40px;border-radius:4px}
+.badges{display:flex;gap:10px;font-size:12px;color:#44546f;align-items:center;flex-wrap:wrap;min-height:24px}.badges .sp{flex:1}
+.bd{display:inline-flex;align-items:center;gap:4px;padding:2px 4px;border-radius:3px}.bd.due.late{background:#ffd5d2;color:#ae2e24}.bd.due.done{background:#4bce97;color:#164b35}
+.bd svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.add{padding:0 0 4px}.add input{width:100%;box-sizing:border-box;border:0;background:transparent;color:#44546f;padding:8px 8px;border-radius:8px;font:inherit;font-size:14px;box-shadow:none}
+.add input:hover{background:#091e4224}.add input:focus{background:#fff;color:#172b4d;box-shadow:inset 0 0 0 2px #388bff}
+.newlist{background:#ffffff3d;border-radius:12px;width:272px;flex:none;padding:6px}.newlist input{width:100%;box-sizing:border-box;border:0;background:transparent;color:#fff;padding:8px 10px;border-radius:8px;font:inherit;font-size:14px;font-weight:500}.newlist input::placeholder{color:#fff}.newlist input:focus{background:#fff;color:#172b4d;box-shadow:inset 0 0 0 2px #388bff}.newlist input:focus::placeholder{color:#626f86}
+.tmodal{position:absolute;inset:0;background:#091e4299;display:flex;justify-content:center;align-items:flex-start;padding:28px 16px;overflow:auto;z-index:5}
+.mbox{background:#fff;border-radius:12px;max-width:768px;width:100%;padding:0;display:flex;flex-direction:column;color:#172b4d;box-shadow:0 8px 12px #091e4226,0 0 1px #091e424f}
+.mhead{display:flex;gap:12px;align-items:flex-start;padding:20px 20px 4px 20px}.mhead h3{margin:0;font-size:20px;font-weight:600;flex:1;line-height:1.3}.mhead small{display:block;font-size:14px;color:#44546f;font-weight:400;margin-top:2px}
+.mclose{border:0;background:transparent;font-size:18px;color:#44546f;padding:4px 10px;border-radius:4px;cursor:pointer;line-height:1}.mclose:hover{background:#091e420f}
+.mcols{display:flex;gap:16px;padding:8px 20px 22px}.mmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:18px}.mside{width:168px;flex:none;display:flex;flex-direction:column;gap:6px}
+.mside h6{margin:8px 0 0;font-size:12px;color:#44546f;font-weight:600}.mside .sbtn{background:#091e420f;border:0;border-radius:4px;padding:7px 10px;text-align:left;font:inherit;font-size:14px;color:#172b4d;cursor:pointer}.mside .sbtn:hover{background:#091e4224}
+.sec{display:flex;flex-direction:column;gap:6px}.sec label{font-size:12px;font-weight:600;color:#44546f}
+.sec h5{margin:0;font-size:16px;font-weight:600;color:#172b4d}
+.sec input:not([type=checkbox]),.sec select,.mside select{border:1px solid #8590a2;border-radius:4px;padding:7px 8px;font:inherit;font-size:14px;background:#fff;color:#172b4d;box-sizing:border-box}
+.sec input:focus,.sec select:focus,.mside select:focus{outline:2px solid #388bff;outline-offset:-1px}
+.fields{display:flex;gap:16px;flex-wrap:wrap}.fields .sec{min-width:150px}
+.ck{font-weight:400;display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}.ck input{accent-color:#0c66e4}
+.pbar{display:flex;align-items:center;gap:8px;font-size:11px;color:#44546f}.pbar i{flex:1;height:8px;border-radius:4px;background:#091e4224;overflow:hidden}.pbar i b{display:block;height:100%;background:#0c66e4;border-radius:4px}
+.cm{display:flex;gap:8px;align-items:flex-start}.cm .bub{background:#fff;border-radius:8px;box-shadow:0 1px 1px #091e4240,0 0 1px #091e424f;padding:8px 12px;font-size:14px}
 .rel{position:relative;flex:1;display:flex;min-height:0;flex-direction:column}`,
 init(){const sts=['To do','Doing','Review','Done'];return{sts,tasks:seed(sts),sel:null,rule:false,tpl:0}},
 view(s,H){const open=s.sel&&find(s,s.sel);
- return'<div class="top"><span class="wm">Trello</span><span class="pr">Practice tool</span><b>Brightwell Realty: July listings</b><span class="sp"></span><button class="btn sm ghost" style="color:#fff" data-a="rule" data-g="trello-rule">'+(s.rule?'Rule: Done = complete (on)':'Automation: add rule')+'</button></div><div class="rel"><div class="lists">'
- +s.sts.map(l=>'<div class="list" data-drop="'+esc(l)+'"><h4>'+esc(l)+' <span class="mut">'+s.tasks.filter(t=>t.st===l).length+'</span></h4>'
- +s.tasks.filter(t=>t.st===l).map(t=>'<button class="card" draggable="true" data-drag="'+t.id+'" data-a="open" data-id="'+t.id+'" data-g="trello-card"><div>'+t.lab.map(c=>'<span class="lb" style="background:'+c+'"></span> ').join('')+'</div><span>'+esc(t.t)+'</span><span class="meta">'+(t.due?'<span class="due '+(t.done?'done':over(t)?'late':'')+'">'+fdate(t.due)+'</span>':'')+(t.chk.length?'<span>'+t.chk.filter(c=>c.d).length+'/'+t.chk.length+'</span>':'')+(t.cm.length?'<span>'+t.cm.length+' comments</span>':'')+(t.who?'<span class="chip gray">'+ini(t.who)+'</span>':'')+'</span></button>').join('')
- +'<div class="add"><input data-i="add" data-l="'+esc(l)+'" data-g="trello-newcard" placeholder="+ Add a card"></div></div>').join('')+'</div>'
+ const I=(d)=>'<svg viewBox="0 0 24 24">'+d+'</svg>';
+ const clk=I('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),chk=I('<rect x="4" y="4" width="16" height="16" rx="2"/><path d="m8 12 3 3 5-6"/>'),cmi=I('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/>');
+ return'<div class="nav"><span class="logo"><i></i>Trello</span><span class="nb">Workspaces &#9662;</span><span class="nb">Recent &#9662;</span><span class="nb">Starred &#9662;</span><span class="nb">Templates &#9662;</span><span class="create">Create</span><span class="search">Search</span>'+tav('Amara (you)')+'</div>'
+ +'<div class="bh"><h2>Brightwell Realty: July listings</h2><span>&#9734;</span><span class="bb on">Board</span><span class="sp"></span><span class="bb">Power-Ups</span><button class="rulebtn'+(s.rule?' on':'')+'" data-a="rule" data-g="trello-rule">'+(s.rule?'Automation: 1 rule on':'Automation')+'</button><span class="bb">Filters</span>'+['Amara (you)','Priya Nair','Daniel Reyes'].map(p=>tav(p)).join('')+'<span class="share">Share</span></div>'
+ +'<div class="rel"><div class="lists">'
+ +s.sts.map(l=>'<div class="list" data-drop="'+esc(l)+'"><div class="lh"><h4>'+esc(l)+'</h4><span class="dots">&middot;&middot;&middot;</span></div><div class="cards">'
+ +s.tasks.filter(t=>t.st===l).map(t=>'<button class="card" draggable="true" data-drag="'+t.id+'" data-a="open" data-id="'+t.id+'" data-g="trello-card">'+(t.lab.length?'<div class="lbs">'+t.lab.map(c=>'<span class="lb" style="background:'+c+'" title="'+(T_LAB[c]||'')+'"></span>').join('')+'</div>':'')+'<span>'+esc(t.t)+'</span><span class="badges">'+(t.due?'<span class="bd due '+(t.done?'done':over(t)?'late':'')+'">'+clk+fdate(t.due)+'</span>':'')+(t.chk.length?'<span class="bd">'+chk+t.chk.filter(c=>c.d).length+'/'+t.chk.length+'</span>':'')+(t.cm.length?'<span class="bd">'+cmi+t.cm.length+'</span>':'')+'<span class="sp"></span>'+(t.who?tav(t.who,24):'')+'</span></button>').join('')+'</div>'
+ +'<div class="add"><input data-i="add" data-l="'+esc(l)+'" data-g="trello-newcard" placeholder="+ Add a card"></div></div>').join('')
+ +'<div class="newlist"><input data-i="addlist" data-g="trello-newlist" placeholder="+ Add another list"></div></div>'
  +(open?modal(s,open):'')+'</div>'},
 on:{
+ addlist(s,t,H){const n=String(t.value||'').trim();if(n){s.sts.push(n);s.sts.sort((x,y)=>(x==='Done')-(y==='Done'));H.act('list.add',{name:n})}},
+ archive(s,t,H){const c=find(s,s.sel);if(c){s.tasks=s.tasks.filter(x=>x.id!==c.id);s.sel=null;H.act('card.archive',{id:c.id})}},
  open(s,t,H){s.sel=t.dataset.id;H.act('card.open',{id:s.sel})},close(s){s.sel=null},
  add(s,t,H){addTask(s,H,t.value,t.dataset.l);const c=s.tasks[s.tasks.length-1];if(c&&c.t===t.value.trim()){H.act('card.add',{id:c.id,list:c.st})}s.sel=null},
  rule(s,t,H){s.rule=!s.rule;if(s.rule)H.act('rule.on',{})},
@@ -14137,15 +14173,17 @@ on:{
  tick(s,t){const c=find(s,s.sel);c.chk[+t.dataset.n].d=!c.chk[+t.dataset.n].d},
  comment(s,t,H){const c=find(s,s.sel);if(t.value.trim()){c.cm.push(t.value.trim());H.act('card.comment',{id:c.id,text:t.value.trim()})}},
  tpl(s,t,H){const c=find(s,s.sel),n=addTask(s,H,'Copy of '+c.t,s.sts[0],{chk:c.chk.map(x=>({t:x.t,d:false})),lab:c.lab.slice()});H.act('card.template',{id:n.id,from:c.id})}}});
-function modal(s,c){const L=['#61bd4f','#f2d600','#ff9f1a','#eb5a46','#c377e0','#0079bf'];
- return'<div class="modal"><div class="mbox"><div class="row"><h3>'+esc(c.t)+'</h3><span class="sp"></span><button class="btn sm ghost" data-a="close" data-g="trello-close">Close</button></div>'
- +'<div class="sec"><label>List</label><select data-i="move" data-g="trello-move">'+s.sts.map(x=>'<option'+(x===c.st?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select></div>'
- +'<div class="row"><div class="sec"><label>Members</label><select data-i="member" data-g="trello-member"><option value="">Unassigned</option>'+PEOPLE.map(p=>'<option'+(p===c.who?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select></div>'
- +'<div class="sec"><label>Due date</label><input type="date" value="'+(c.due||'')+'" data-i="due" data-g="trello-due"></div>'
- +'<div class="sec"><label>Labels</label><select data-i="label" data-g="trello-label"><option value="">Add label</option>'+L.map(x=>'<option value="'+x+'">'+x+'</option>').join('')+'</select></div></div>'
- +'<div class="sec"><label>Checklist</label>'+c.chk.map((x,i)=>'<div class="ck"><input type="checkbox" data-i="tick" data-n="'+i+'"'+(x.d?' checked':'')+'> '+esc(x.t)+'</div>').join('')+'<input data-i="check" data-g="trello-check" placeholder="Add an item"></div>'
- +'<div class="sec"><label>Comments</label>'+c.cm.map(x=>'<div class="msg">'+esc(x)+'</div>').join('')+'<input data-i="comment" data-g="trello-comment" placeholder="Write a comment"></div>'
- +'<div><button class="btn sm ghost" data-a="tpl" data-g="trello-template">Copy card as template</button></div></div></div>'}
+
+function modal(s,c){const L=Object.keys(T_LAB),done=c.chk.filter(x=>x.d).length,pct=c.chk.length?Math.round(done/c.chk.length*100):0;
+ return'<div class="tmodal"><div class="mbox"><div class="mhead"><h3>'+esc(c.t)+'<small>in list <u>'+esc(c.st)+'</u></small></h3><button class="mclose" data-a="close" data-g="trello-close" title="Close">&#10005;</button></div>'
+ +'<div class="mcols"><div class="mmain"><div class="fields">'
+ +'<div class="sec"><label>Members</label><select data-i="member" data-g="trello-member"><option value="">Unassigned</option>'+PEOPLE.map(p=>'<option'+(p===c.who?' selected':'')+'>'+esc(p)+'</option>').join('')+'</select></div>'
+ +'<div class="sec"><label>Labels</label><div class="lbs">'+c.lab.map(x=>'<span class="lb" style="background:'+x+';height:28px;min-width:48px;border-radius:4px;color:#fff;font-size:12px;font-weight:600;display:inline-grid;place-items:center;padding:0 8px">'+(T_LAB[x]||'')+'</span>').join('')+'</div><select data-i="label" data-g="trello-label"><option value="">Add label</option>'+L.map(x=>'<option value="'+x+'">'+T_LAB[x]+'</option>').join('')+'</select></div>'
+ +'<div class="sec"><label>Due date</label><input type="date" value="'+(c.due||'')+'" data-i="due" data-g="trello-due"></div></div>'
+ +'<div class="sec"><h5>Checklist</h5>'+(c.chk.length?'<div class="pbar">'+pct+'%<i><b style="width:'+pct+'%"></b></i></div>':'')+c.chk.map((x,i)=>'<div class="ck"><input type="checkbox" data-i="tick" data-n="'+i+'"'+(x.d?' checked':'')+'> '+esc(x.t)+'</div>').join('')+'<input data-i="check" data-g="trello-check" placeholder="Add an item"></div>'
+ +'<div class="sec"><h5>Activity</h5>'+'<div class="cm">'+tav('Amara (you)')+'<input data-i="comment" data-g="trello-comment" placeholder="Write a comment..." style="flex:1"></div>'+c.cm.slice().reverse().map(x=>'<div class="cm">'+tav('Amara (you)')+'<div class="bub">'+esc(x)+'</div></div>').join('')+'</div></div>'
+ +'<div class="mside"><h6>Move</h6><select data-i="move" data-g="trello-move">'+s.sts.map(x=>'<option'+(x===c.st?' selected':'')+'>'+esc(x)+'</option>').join('')+'</select>'
+ +'<h6>Actions</h6><button class="sbtn" data-a="tpl" data-g="trello-template">Copy card as template</button><button class="sbtn" data-a="archive" data-g="trello-archive">Archive</button></div></div></div></div>'}
 
 /* ============ ASANA ============ */
 VT.mk({id:'asana',tool:'asana',name:'Asana (practice)',short:'Asana',icon:'list',order:62,vars:'--ink:#1e1f21;--paper:#fff;--line:#e8ecee;--mut:#6d6e6f;--main:#f06a6a;--soft:#fdeaea',
