@@ -120,6 +120,12 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
 .fbright{width:330px;flex:none;border-left:1px solid var(--line);background:var(--bg1);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
 .tabs2{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}.tabs2 button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font-weight:600;color:var(--tx2)}.tabs2 button.on{background:var(--bg3);color:var(--tx)}
 @media(max-width:820px){.wfshell,.fbshell{flex-direction:column;height:auto}.wfside,.fbleft,.fbright{width:auto;border:0;border-top:1px solid var(--line)}.wfbranches{flex-direction:column;border-top:0}}
+.cvshell{display:flex;height:calc(100vh - 62px)}.cvlist{width:320px;flex:none;border-right:1px solid var(--line);background:var(--bg1);display:flex;flex-direction:column}
+.cvrow{display:flex;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);cursor:pointer}.cvrow:hover{background:var(--bg2)}.cvrow.on{background:var(--limebg)}
+.cvthread{flex:1;display:flex;flex-direction:column;min-width:0}.cvhead{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line)}
+.cvmsgs{flex:1;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:10px}.bub{max-width:min(520px,80%);padding:9px 12px;border-radius:14px;background:var(--bg3);border:1px solid var(--line2)}
+.bub.out{align-self:flex-end;background:var(--limebg);border-color:rgba(198,242,78,.3)}.cvcomp{border-top:1px solid var(--line);padding:12px 18px;display:flex;flex-direction:column;gap:8px;background:var(--bg1)}
+@media(max-width:820px){.cvshell{flex-direction:column;height:auto}.cvlist{width:auto;max-height:260px}}
 @media(max-width:820px){#app{flex-direction:column-reverse}.side{width:auto;flex-direction:row;overflow:auto;padding:6px;border-right:0;border-top:1px solid var(--line)}.side .logo,.side .sp,.side .who{display:none}.nav{flex:1 0 auto;justify-content:center;padding:8px 10px}.nav b{display:none}.grid2{grid-template-columns:1fr}.top{padding:10px 14px;flex-wrap:wrap}.top .inp{max-width:none;flex:1 1 140px}.page{padding:14px}.row2{grid-template-columns:1fr}.board{height:calc(100vh - 220px)}}
 </style>
 </head>
@@ -144,7 +150,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
 'use strict';
 var SB_URL='https://chjjobasfphnpvmnoemt.supabase.co',SB_KEY='sb_publishable__3LiDGuY7o-0hvNXlYMBsQ_TU7DEZqK';
 var sb=window.__sb||window.supabase.createClient(SB_URL,SB_KEY);
-var S={auto:[],keys:[],forms:[],pages:[],outbox:[],doms:[],funnels:[],fsteps:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
+var S={inb:[],auto:[],keys:[],forms:[],pages:[],outbox:[],doms:[],funnels:[],fsteps:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function money(n,c){try{return new Intl.NumberFormat('en',{style:'currency',currency:c||'USD',maximumFractionDigits:0}).format(+n||0)}catch(e){return '$'+(+n||0)}}
@@ -206,30 +212,31 @@ function askWorkspace(){
 }
 async function loadAll(){
   var id=S.ws.id,q=function(t,o){var x=sb.from(t).select('*').eq('workspace_id',id);return o?x.order(o[0],{ascending:o[1]}):x};
-  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(30),q('crm_email_domains',['created_at',false]),q('crm_funnels',['created_at',false]),q('crm_funnel_steps',['position',true])]);
+  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_email_domains',['created_at',false]),q('crm_funnels',['created_at',false]),q('crm_funnel_steps',['position',true]),sb.from('crm_inbound').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(500)]);
   r.forEach(function(x){if(x.error)throw x.error});
-  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;S.doms=r[12].data;S.funnels=r[13].data;S.fsteps=r[14].data;
+  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;S.doms=r[12].data;S.funnels=r[13].data;S.fsteps=r[14].data;S.inb=r[15].data;
 }
 async function reload(){try{await loadAll();render()}catch(e){fail(e)}}
 
 /* ---------- shell ---------- */
-var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['funnels','Funnels'],['email','Email setup'],['api','API']];
-function render(){
-  var counts={contacts:S.contacts.length,companies:S.companies.length,deals:S.deals.filter(function(d){return d.status==='open'}).length,tasks:S.tasks.filter(function(t){return !t.done}).length};
+var NAV=[['dashboard','Dashboard'],['conversations','Conversations'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['funnels','Funnels'],['email','Email setup'],['api','API']];
+var cvTimer=null;
+function render(){if(S.view!=='conversations'&&cvTimer){clearInterval(cvTimer);cvTimer=null}
+  var counts={conversations:S.inb.filter(function(m){return !m.read}).length||null,contacts:S.contacts.length,companies:S.companies.length,deals:S.deals.filter(function(d){return d.status==='open'}).length,tasks:S.tasks.filter(function(t){return !t.done}).length};
   var h='<aside class="side"><div class="logo"><i></i>JOVLIS</div>'+NAV.map(function(n){return '<button class="nav '+((S.view===n[0]||(S.view==='builder'&&n[0]==='automations')||(S.view==='formbuilder'&&n[0]==='forms'))?'on':'')+'" data-go="'+n[0]+'">'+n[1]+(counts[n[0]]!=null?'<b>'+counts[n[0]]+'</b>':'')+'</button>'}).join('')+'<div class="sp"></div><div class="who muted" style="padding:8px 10px;font-size:12px">'+esc(S.ws.name)+'<br>'+esc(S.user.email)+'</div><button class="nav" data-act="out">Sign out</button></aside><section class="main"><div class="top"><h2>'+esc(S.view==='builder'?'Workflow':S.view==='formbuilder'?'Form builder':(NAV.filter(function(n){return n[0]===S.view})[0]||[0,''])[1])+'</h2>'+topActions()+'</div><div class="page" id="page"></div></section>';
   $('#app').innerHTML=h;
   var p=$('#page');
-  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,funnels:vFunnels,builder:vBuilder,formbuilder:vFormBuilder,api:vApi})[S.view](p);
+  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,funnels:vFunnels,conversations:vConv,builder:vBuilder,formbuilder:vFormBuilder,api:vApi})[S.view](p);
 }
 function topActions(){
-  var a={builder:'<input class="inp" id="wfname" placeholder="Workflow name" value="'+esc(S.wf?S.wf.name:'')+'"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="wfen" '+(S.wf&&S.wf.enabled?'checked':'')+'> Published</label><button class="btn" data-act="wfBack">Back</button><button class="btn pri" data-act="wfSave">Save</button>',formbuilder:'<input class="inp" id="fbname" placeholder="Form name" value="'+esc(S.fb?S.fb.f.name:'')+'"><button class="btn" data-act="fbBack">Back</button><button class="btn pri" data-act="fbSave">Save</button>',contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
+  var a={conversations:'<button class="btn pri" data-act="newMsg">+ New message</button>',builder:'<input class="inp" id="wfname" placeholder="Workflow name" value="'+esc(S.wf?S.wf.name:'')+'"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="wfen" '+(S.wf&&S.wf.enabled?'checked':'')+'> Published</label><button class="btn" data-act="wfBack">Back</button><button class="btn pri" data-act="wfSave">Save</button>',formbuilder:'<input class="inp" id="fbname" placeholder="Form name" value="'+esc(S.fb?S.fb.f.name:'')+'"><button class="btn" data-act="fbBack">Back</button><button class="btn pri" data-act="fbSave">Save</button>',contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
     companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',funnels:'<button class="btn pri" data-act="newFunnel">+ Funnel</button>',email:'<button class="btn pri" data-act="newDomain">+ Connect domain</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
   return a[S.view]||'';
 }
 document.addEventListener('click',function(e){
   var g=e.target.closest('[data-go]');if(g){S.view=g.dataset.go;S.q='';render();return}
   var a=e.target.closest('[data-act]');if(!a)return;var k=a.dataset.act,id=a.dataset.id;
-  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){openWf()},editAuto:function(){openWf(id)},wfBack:function(){S.view='automations';render()},wfSave:wfSave,selNode:function(){S.pnl={mode:'node',id:id};renderCanvas();renderPanel()},selTrigger:function(){S.pnl={mode:'trigger'};renderCanvas();renderPanel()},addNode:function(){S.pend=id;S.pnl={mode:'actions'};S.wfq='';renderPanel()},delNode:function(){delNode(id)},pickType:function(){addNode(id)},zoomIn:function(){S.zoom=Math.min(1.4,(S.zoom||1)+.1);renderCanvas()},zoomOut:function(){S.zoom=Math.max(.5,(S.zoom||1)-.1);renderCanvas()},newForm:function(){openFb()},openForm:function(){openFb(id)},fbBack:function(){S.view='forms';render()},fbSave:fbSave,fbAdd:function(){fbAdd(id)},fbSel:function(){S.fb.sel=+id;S.fb.tab='field';fbDraw()},fbUp:function(){fbMove(+id,-1)},fbDn:function(){fbMove(+id,1)},fbDel:function(){fbDel(+id)},fbTab:function(){S.fb.tab=id;fbDraw()},newKey:newKey,newDomain:domainForm,newFunnel:function(){funnelForm()},openFunnel:function(){funnelForm(id)},verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
+  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){openWf()},newMsg:newMsg,cvOpen:function(){openThread(id)},cvSend:cvSend,cvHelp:cvHelp,editAuto:function(){openWf(id)},wfBack:function(){S.view='automations';render()},wfSave:wfSave,selNode:function(){S.pnl={mode:'node',id:id};renderCanvas();renderPanel()},selTrigger:function(){S.pnl={mode:'trigger'};renderCanvas();renderPanel()},addNode:function(){S.pend=id;S.pnl={mode:'actions'};S.wfq='';renderPanel()},delNode:function(){delNode(id)},pickType:function(){addNode(id)},zoomIn:function(){S.zoom=Math.min(1.4,(S.zoom||1)+.1);renderCanvas()},zoomOut:function(){S.zoom=Math.max(.5,(S.zoom||1)-.1);renderCanvas()},newForm:function(){openFb()},openForm:function(){openFb(id)},fbBack:function(){S.view='forms';render()},fbSave:fbSave,fbAdd:function(){fbAdd(id)},fbSel:function(){S.fb.sel=+id;S.fb.tab='field';fbDraw()},fbUp:function(){fbMove(+id,-1)},fbDn:function(){fbMove(+id,1)},fbDel:function(){fbDel(+id)},fbTab:function(){S.fb.tab=id;fbDraw()},newKey:newKey,newDomain:domainForm,newFunnel:function(){funnelForm()},openFunnel:function(){funnelForm(id)},verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
     openContact:function(){contactDrawer(id)},editContact:function(){contactForm(id)},openDeal:function(){dealForm(id)},openCompany:function(){companyForm(id)},
     toggleTask:function(){toggleTask(id)},delTask:function(){delRow('crm_tasks',id,'Delete this task?')},close:closeLayer};
   if(A[k]){e.stopPropagation();A[k]()}
@@ -345,7 +352,7 @@ function contactDrawer(id){
 
 
 /* ---------- automations & api ---------- */
-var TRG={contact_created:['New contact is added',['source','status']],contact_status_changed:['Contact status changes',['status']],contact_tag_added:['Tag is added to a contact',['tag']],contact_tag_removed:['Tag is removed from a contact',['tag']],deal_created:['New deal is created',['stage_id']],deal_stage_changed:['Deal moves to a stage',['stage_id']],deal_won:['Deal is won',[]],deal_lost:['Deal is lost',[]],task_created:['Task is created',[]],task_completed:['Task is completed',[]],task_overdue:['Task becomes overdue',[]],note_added:['Note, call, email or meeting is logged',['kind']],form_submitted:['Form is submitted',['form_id']]};
+var TRG={contact_created:['New contact is added',['source','status']],contact_status_changed:['Contact status changes',['status']],contact_tag_added:['Tag is added to a contact',['tag']],contact_tag_removed:['Tag is removed from a contact',['tag']],deal_created:['New deal is created',['stage_id']],deal_stage_changed:['Deal moves to a stage',['stage_id']],deal_won:['Deal is won',[]],deal_lost:['Deal is lost',[]],task_created:['Task is created',[]],task_completed:['Task is completed',[]],task_overdue:['Task becomes overdue',[]],note_added:['Note, call, email or meeting is logged',['kind']],form_submitted:['Form is submitted',['form_id']],message_received:['Customer replies (email or SMS)',['kind']]};
 var STEPS={create_task:'Create a task',add_tag:'Add tag',remove_tag:'Remove tag',set_status:'Set contact status',add_note:'Add timeline note',create_deal:'Create a deal',move_deal_stage:'Move deal to stage',set_deal_status:'Set deal status',webhook:'Send webhook (POST JSON)',wait:'Wait',condition:'If / else condition',send_email:'Send email',send_sms:'Send SMS'};
 var CF={'contact.status':'Contact status','contact.tag':'Contact has tag','contact.source':'Contact source','contact.email':'Contact email','contact.phone':'Contact phone','deal.value':'Deal value','deal.status':'Deal status'};
 var OPS={is:'is',is_not:'is not',contains:'contains',gt:'greater than',lt:'less than',is_empty:'is empty',not_empty:'is not empty'};
@@ -510,7 +517,7 @@ function funnelForm(id){
 /* ---------- visual workflow builder ---------- */
 var GROUPS=[['Contact',['add_tag','remove_tag','set_status','add_note','create_task']],['Deals',['create_deal','move_deal_stage','set_deal_status']],['Communication',['send_email','send_sms','webhook']],['Logic',['condition','wait']]];
 var ICON={add_tag:'🏷',remove_tag:'🏷',set_status:'◉',add_note:'☰',create_task:'✓',create_deal:'◆',move_deal_stage:'➜',set_deal_status:'◆',send_email:'✉',send_sms:'💬',webhook:'⇢',condition:'⑂',wait:'⏱'};
-var TGROUPS=[['Contact',['contact_created','contact_status_changed','contact_tag_added','contact_tag_removed']],['Deals',['deal_created','deal_stage_changed','deal_won','deal_lost']],['Tasks and activity',['task_created','task_completed','task_overdue','note_added']],['Forms',['form_submitted']]];
+var TGROUPS=[['Contact',['contact_created','contact_status_changed','contact_tag_added','contact_tag_removed']],['Deals',['deal_created','deal_stage_changed','deal_won','deal_lost']],['Tasks and activity',['task_created','task_completed','task_overdue','note_added']],['Forms and messages',['form_submitted','message_received']]];
 function nid(){return 'n'+Math.random().toString(36).slice(2,7)}
 function defaults(t){return ({create_task:{title:'',due_days:1},add_tag:{tag:''},remove_tag:{tag:''},set_status:{status:'lead'},add_note:{text:''},create_deal:{title:'',value:0},move_deal_stage:{stage_id:(S.stages[0]||{}).id||''},set_deal_status:{status:'open'},send_email:{subject:'',body:''},send_sms:{body:''},webhook:{url:''},condition:{field:'contact.status',op:'is',value:''},wait:{amount:1,unit:'days'}})[t]||{}}
 function stepsToGraph(steps){var nodes={},ids=(steps||[]).map(nid);(steps||[]).forEach(function(st,i){var n=Object.assign({},st);delete n.on_false;delete n.skip;if(st.type==='condition'){n.yes=ids[i+1]||null;n.no=st.on_false==='skip'?(ids[i+1+(st.skip||1)]||null):null}else n.next=ids[i+1]||null;nodes[ids[i]]=n});return {start:ids[0]||null,nodes:nodes}}
@@ -662,6 +669,65 @@ async function fbSave(){
   if(!b.id)row.slug=slugify(name)+'-'+rnd();
   var r=b.id?await sb.from('crm_forms').update(row).eq('id',b.id):await sb.from('crm_forms').insert(row);
   if(r.error)return fail(r.error);toast('Form saved');S.view='forms';reload();
+}
+
+
+/* ---------- conversations ---------- */
+function threads(){
+  var m={};
+  function touch(cid,t,txt,unread,dir){if(!cid)return;var x=m[cid]||(m[cid]={id:cid,t:0,txt:'',unread:0});if(new Date(t)>x.t){x.t=+new Date(t);x.txt=(dir==='out'?'You: ':'')+txt}if(unread)x.unread++}
+  S.outbox.forEach(function(o){touch(o.contact_id,o.created_at,o.subject||o.body,false,'out')});
+  S.inb.forEach(function(i){touch(i.contact_id,i.created_at,i.subject||i.body,!i.read,'in')});
+  if(S.conv&&!m[S.conv])m[S.conv]={id:S.conv,t:Date.now(),txt:'New conversation',unread:0};
+  return Object.keys(m).map(function(k){return m[k]}).filter(function(x){return byId(S.contacts,x.id)}).sort(function(a,b){return b.t-a.t});
+}
+function msgsFor(cid){
+  var l=[];
+  S.outbox.forEach(function(o){if(o.contact_id===cid)l.push({dir:'out',ch:o.channel,sub:o.subject,body:o.body,t:o.created_at,st:o.status})});
+  S.inb.forEach(function(i){if(i.contact_id===cid)l.push({dir:'in',ch:i.channel,sub:i.subject,body:i.body,t:i.created_at})});
+  return l.sort(function(a,b){return new Date(a.t)-new Date(b.t)});
+}
+function tfmt(t){var d=new Date(t),n=new Date();return d.toDateString()===n.toDateString()?d.toLocaleTimeString('en',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('en',{day:'numeric',month:'short'})}
+function vConv(p){
+  p.style.padding='0';p.style.overflow='hidden';
+  p.innerHTML='<div class="cvshell"><aside class="cvlist"><div style="padding:12px"><input class="inp" id="cvq" placeholder="Search conversations" value="'+esc(S.cvq||'')+'"></div><div id="cvl" style="overflow:auto;flex:1"></div><div style="padding:10px;border-top:1px solid var(--line)"><button class="btn sm ghost" data-act="cvHelp">How do replies arrive?</button></div></aside><section class="cvthread" id="cvt"></section></div>';
+  drawConv(true);
+  if(!cvTimer)cvTimer=setInterval(function(){if(S.view!=='conversations')return;loadAll().then(function(){drawConv(false);var n=$('.side [data-go=conversations] b');}).catch(function(){})},15000);
+}
+function drawConv(full){
+  var ts=threads(),q=(S.cvq||'').toLowerCase();
+  var l=$('#cvl');if(!l)return;
+  l.innerHTML=ts.filter(function(x){var c=byId(S.contacts,x.id);return !q||cname(c).toLowerCase().indexOf(q)>-1}).map(function(x){var c=byId(S.contacts,x.id);return '<div class="cvrow '+(S.conv===x.id?'on':'')+'" data-act="cvOpen" data-id="'+x.id+'"><span class="avatar">'+esc(initials(cname(c)))+'</span><div style="flex:1;min-width:0"><div style="display:flex;gap:6px"><b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+esc(cname(c))+'</b><small class="muted">'+tfmt(x.t)+'</small></div><div class="muted" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(x.txt)+'</div></div>'+(x.unread?'<span class="chip lime">'+x.unread+'</span>':'')+'</div>'}).join('')||'<div class="empty">No conversations yet.<br>Send a message to start one.</div>';
+  var t=$('#cvt');
+  if(!S.conv){t.innerHTML='<div class="empty" style="margin:auto">Select a conversation or start a new message.</div>';return}
+  var c=byId(S.contacts,S.conv);if(!c){S.conv=null;return drawConv(full)}
+  if(full||!$('#cvmsgs')){
+    var ch=S.cch||(c.email?'email':'sms');
+    t.innerHTML='<div class="cvhead"><span class="avatar">'+esc(initials(cname(c)))+'</span><div style="flex:1"><b>'+esc(cname(c))+'</b><div class="muted" style="font-size:12.5px">'+esc([c.email,c.phone].filter(Boolean).join(' · '))+'</div></div><button class="btn sm" data-act="openContact" data-id="'+c.id+'">Contact</button></div><div id="cvmsgs" class="cvmsgs"></div><div class="cvcomp"><div style="display:flex;gap:8px"><select class="inp" id="cvch" style="max-width:110px"><option value="email" '+(ch==='email'?'selected':'')+'>Email</option><option value="sms" '+(ch==='sms'?'selected':'')+'>SMS</option></select><input class="inp" id="cvsub" placeholder="Subject" '+(ch==='sms'?'style="display:none"':'')+'></div><textarea class="inp" id="cvbody" placeholder="Write a message" style="min-height:70px"></textarea><div style="display:flex;justify-content:flex-end"><button class="btn pri" data-act="cvSend">Send</button></div></div>';
+  }
+  var box=$('#cvmsgs'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80||full;
+  box.innerHTML=msgsFor(S.conv).map(function(m){return '<div class="bub '+m.dir+'"><div class="muted" style="font-size:11px;margin-bottom:2px">'+(m.ch==='sms'?'SMS':'Email')+' · '+tfmt(m.t)+(m.st&&m.st!=='sent'?' · '+m.st.replace('_',' '):'')+'</div>'+(m.sub?'<b>'+esc(m.sub)+'</b><br>':'')+esc(m.body).replace(/\n/g,'<br>')+'</div>'}).join('')||'<div class="empty">No messages yet. Say hello below.</div>';
+  if(atEnd)box.scrollTop=box.scrollHeight;
+  var unread=S.inb.filter(function(i){return i.contact_id===S.conv&&!i.read});
+  if(unread.length){unread.forEach(function(i){i.read=true});sb.from('crm_inbound').update({read:true}).eq('contact_id',S.conv).eq('read',false).then(function(){});var b=$('.side [data-go=conversations] b');var n=S.inb.filter(function(i){return !i.read}).length;if(b){if(n)b.textContent=n;else b.remove()}}
+}
+function openThread(id){S.conv=id;S.cch=null;drawConv(true)}
+document.addEventListener('input',function(e){if(e.target.id==='cvq'){S.cvq=e.target.value;drawConv(false)}});
+document.addEventListener('change',function(e){if(e.target.id==='cvch'){S.cch=e.target.value;var sub=$('#cvsub');if(sub)sub.style.display=S.cch==='sms'?'none':''}});
+async function cvSend(){
+  var c=byId(S.contacts,S.conv);if(!c)return;var body=$('#cvbody').value.trim(),ch=$('#cvch').value;if(!body)return toast('Write a message first');
+  var r=ch==='sms'?await sb.rpc('crm_send_sms',{p_contact:c.id,p_body:body}):await sb.rpc('crm_send_email',{p_contact:c.id,p_subject:$('#cvsub').value.trim(),p_body:body});
+  if(r.error)return fail(r.error);
+  $('#cvbody').value='';var sb2=$('#cvsub');if(sb2)sb2.value='';
+  await loadAll();drawConv(false);var box=$('#cvmsgs');if(box)box.scrollTop=box.scrollHeight;
+}
+function newMsg(){
+  if(!S.contacts.length)return toast('Add a contact first');
+  modal('<h3>New message</h3><label class="f">To<select class="inp" id="nmc">'+opts(S.contacts,null,function(c){return cname(c)+(c.email?' ('+c.email+')':'')})+'</select></label><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="go">Open</button></div>',function(el){$('#go',el).onclick=function(){closeLayer();openThread($('#nmc',el).value)}});
+}
+function cvHelp(){
+  var url=SB_URL+'/functions/v1/crm-inbound';
+  modal('<h3>How replies arrive</h3><p class="dim" style="margin:0">Replies show up here when your email or SMS provider forwards them to your CRM. Create an API key on the API tab, then point your provider at this address:</p><input class="inp" readonly onclick="this.select()" value="'+esc(url+'?key=YOUR_API_KEY')+'"><p class="dim" style="margin:0"><b>SMS (Twilio):</b> set it as the "A message comes in" webhook (HTTP POST) on your number.<br><b>Email:</b> use Resend inbound, or Zapier or Make, to POST JSON like <code>{"from":"ada@x.com","subject":"Re: Hi","text":"Thanks!"}</code>.</p><p class="muted" style="margin:0;font-size:12.5px">An unknown sender becomes a new contact. A reply can start a workflow with the trigger "Customer replies". The key is in the address, so keep it private.</p><div style="display:flex;justify-content:flex-end"><button class="btn pri" data-act="close">Done</button></div>');
 }
 
 /* ---------- csv ---------- */
