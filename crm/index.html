@@ -108,7 +108,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
 'use strict';
 var SB_URL='https://chjjobasfphnpvmnoemt.supabase.co',SB_KEY='sb_publishable__3LiDGuY7o-0hvNXlYMBsQ_TU7DEZqK';
 var sb=window.__sb||window.supabase.createClient(SB_URL,SB_KEY);
-var S={auto:[],keys:[],forms:[],pages:[],outbox:[],doms:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
+var S={auto:[],keys:[],forms:[],pages:[],outbox:[],doms:[],funnels:[],fsteps:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function money(n,c){try{return new Intl.NumberFormat('en',{style:'currency',currency:c||'USD',maximumFractionDigits:0}).format(+n||0)}catch(e){return '$'+(+n||0)}}
@@ -157,30 +157,30 @@ function askWorkspace(){
 }
 async function loadAll(){
   var id=S.ws.id,q=function(t,o){var x=sb.from(t).select('*').eq('workspace_id',id);return o?x.order(o[0],{ascending:o[1]}):x};
-  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(30),q('crm_email_domains',['created_at',false])]);
+  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(30),q('crm_email_domains',['created_at',false]),q('crm_funnels',['created_at',false]),q('crm_funnel_steps',['position',true])]);
   r.forEach(function(x){if(x.error)throw x.error});
-  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;S.doms=r[12].data;
+  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;S.doms=r[12].data;S.funnels=r[13].data;S.fsteps=r[14].data;
 }
 async function reload(){try{await loadAll();render()}catch(e){fail(e)}}
 
 /* ---------- shell ---------- */
-var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['email','Email setup'],['api','API']];
+var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['funnels','Funnels'],['email','Email setup'],['api','API']];
 function render(){
   var counts={contacts:S.contacts.length,companies:S.companies.length,deals:S.deals.filter(function(d){return d.status==='open'}).length,tasks:S.tasks.filter(function(t){return !t.done}).length};
   var h='<aside class="side"><div class="logo"><i></i>JOVLIS</div>'+NAV.map(function(n){return '<button class="nav '+(S.view===n[0]?'on':'')+'" data-go="'+n[0]+'">'+n[1]+(counts[n[0]]!=null?'<b>'+counts[n[0]]+'</b>':'')+'</button>'}).join('')+'<div class="sp"></div><div class="who muted" style="padding:8px 10px;font-size:12px">'+esc(S.ws.name)+'<br>'+esc(S.user.email)+'</div><button class="nav" data-act="out">Sign out</button></aside><section class="main"><div class="top"><h2>'+esc((NAV.filter(function(n){return n[0]===S.view})[0]||[0,''])[1])+'</h2>'+topActions()+'</div><div class="page" id="page"></div></section>';
   $('#app').innerHTML=h;
   var p=$('#page');
-  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,api:vApi})[S.view](p);
+  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,funnels:vFunnels,api:vApi})[S.view](p);
 }
 function topActions(){
   var a={contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
-    companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',email:'<button class="btn pri" data-act="newDomain">+ Connect domain</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
+    companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',funnels:'<button class="btn pri" data-act="newFunnel">+ Funnel</button>',email:'<button class="btn pri" data-act="newDomain">+ Connect domain</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
   return a[S.view]||'';
 }
 document.addEventListener('click',function(e){
   var g=e.target.closest('[data-go]');if(g){S.view=g.dataset.go;S.q='';render();return}
   var a=e.target.closest('[data-act]');if(!a)return;var k=a.dataset.act,id=a.dataset.id;
-  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){autoForm()},newKey:newKey,newForm:function(){formForm()},newDomain:domainForm,verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openForm:function(){formForm(id)},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
+  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){autoForm()},newKey:newKey,newForm:function(){formForm()},newDomain:domainForm,newFunnel:function(){funnelForm()},openFunnel:function(){funnelForm(id)},verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openForm:function(){formForm(id)},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
     openContact:function(){contactDrawer(id)},editContact:function(){contactForm(id)},openDeal:function(){dealForm(id)},openCompany:function(){companyForm(id)},
     toggleTask:function(){toggleTask(id)},delTask:function(){delRow('crm_tasks',id,'Delete this task?')},close:closeLayer};
   if(A[k]){e.stopPropagation();A[k]()}
@@ -408,6 +408,52 @@ function composeEmail(id){
   var c=byId(S.contacts,id);if(!c)return;var ok=S.doms.some(function(d){return d.status==='verified'});
   modal('<h3>Email '+esc(cname(c))+'</h3><div class="muted">To: '+esc(c.email)+'</div>'+(ok?'':'<div class="chip warn">No verified sending domain yet. The email will wait in the Sent messages list until you connect one under Email setup.</div>')+'<label class="f">Subject<input class="inp" id="es"></label><label class="f">Message<textarea class="inp" id="eb" style="min-height:160px"></textarea></label><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="save">Send</button></div>',function(el){
     $('#save',el).onclick=async function(){this.disabled=true;var r=await sb.rpc('crm_send_email',{p_contact:id,p_subject:val(el,'es'),p_body:$('#eb',el).value});if(r.error){this.disabled=false;return fail(r.error)}closeLayer();toast('Email queued');await loadAll();render();contactDrawer(id)};
+  });
+}
+
+
+/* ---------- funnels ---------- */
+function vFunnels(p){
+  if(!S.funnels.length){p.innerHTML='<div class="card empty">No funnels yet.<br>A funnel is a short path of pages: landing page, then a form, then a thank-you. Every step is tracked.<br><br><button class="btn pri" data-act="newFunnel">Build your first funnel</button></div>';return}
+  p.innerHTML=S.funnels.map(function(f){var url=base()+'fn/?s='+f.slug;var leads=S.contacts.filter(function(c){return c.source==='funnel:'+f.slug}).length;
+    return '<div class="card panel" style="margin-bottom:14px"><h3><span>'+esc(f.name)+' '+(f.enabled?'':'<span class="chip">off</span>')+' <span class="chip lime">'+leads+' leads</span></span><span><button class="btn sm" data-copy="'+esc(url)+'">Copy link</button> <a class="btn sm" target="_blank" href="'+esc(url)+'">Open</a> <button class="btn sm" data-act="openFunnel" data-id="'+f.id+'">Edit</button></span></h3><div class="muted" style="word-break:break-all;margin-bottom:8px">'+esc(url)+'</div><div id="st-'+f.id+'" class="muted">Loading stats...</div></div>'}).join('');
+  S.funnels.forEach(function(f){sb.rpc('crm_funnel_stats',{p_funnel:f.id}).then(function(r){var h=document.getElementById('st-'+f.id);if(!h)return;if(r.error){h.textContent='Stats unavailable';return}
+    var rows=r.data||[];if(!rows.length){h.textContent='No steps';return}var first=+rows[0].visitors||0;
+    h.innerHTML='<div class="tablewrap" style="max-height:none"><table><thead><tr><th>#</th><th>Step</th><th>Visitors</th><th>Clicked</th><th>Submitted</th><th>Reached from first step</th></tr></thead><tbody>'+rows.map(function(x,i){var v=+x.visitors;return '<tr><td>'+(i+1)+'</td><td>'+esc(x.title||'Step')+'</td><td>'+v+'</td><td>'+x.clicks+'</td><td>'+x.submits+'</td><td>'+(first?Math.round(v/first*100)+'%':'-')+'</td></tr>'}).join('')+'</tbody></table></div>'})});
+}
+var SK={page:'Page with button',form:'Form step',thankyou:'Thank you'};
+function funnelForm(id){
+  var f=id?byId(S.funnels,id):{name:'',enabled:true};
+  var steps=id?S.fsteps.filter(function(x){return x.funnel_id===id}).map(function(x){return Object.assign({},x)}):[
+    {kind:'page',title:'Landing',headline:'',subheadline:'',bullets:[],button_text:'Get started'},
+    {kind:'form',title:'Sign up',headline:'Tell us where to send it',subheadline:'',bullets:[],button_text:'Continue',form_id:S.forms[0]&&S.forms[0].id},
+    {kind:'thankyou',title:'Thank you',headline:'You are in!',subheadline:'We will be in touch shortly.',bullets:[],button_text:'Continue'}];
+  var removed=[];
+  modal('<h3>'+(id?'Edit funnel':'New funnel')+'</h3>'+(S.forms.length?'':'<div class="chip warn">Create a form first (Forms & pages), then use it in a form step.</div>')+'<label class="f">Funnel name<input class="inp" id="fnn" value="'+esc(f.name)+'" placeholder="Free consultation funnel"></label><div id="fsteps" style="display:flex;flex-direction:column;gap:10px"></div><div><button class="btn sm" id="addstep">+ Add step</button></div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="fne" '+(f.enabled?'checked':'')+'> Funnel is live</label><div style="display:flex;gap:8px;justify-content:space-between"><span>'+(id?'<button class="btn bad" id="del">Delete</button>':'')+'</span><span style="display:flex;gap:8px"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="save">Save</button></span></div>',function(el){
+    var host=$('#fsteps',el);
+    function draw(){host.innerHTML='';steps.forEach(function(st,i){var d=document.createElement('div');d.style.cssText='border:1px solid var(--line2);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px';
+      d.innerHTML='<div style="display:flex;gap:6px;align-items:center"><b style="flex:1">Step '+(i+1)+'</b><button class="btn sm ghost" data-up>↑</button><button class="btn sm ghost" data-dn>↓</button><button class="btn sm ghost" data-rm>✕</button></div><div class="row2"><select class="inp" data-k="kind">'+Object.keys(SK).map(function(k){return '<option value="'+k+'" '+(st.kind===k?'selected':'')+'>'+SK[k]+'</option>'}).join('')+'</select><input class="inp" data-k="title" placeholder="Internal name" value="'+esc(st.title)+'"></div><input class="inp" data-k="headline" placeholder="Headline" value="'+esc(st.headline)+'"><textarea class="inp" data-k="subheadline" placeholder="Sub headline" style="min-height:50px">'+esc(st.subheadline)+'</textarea><textarea class="inp" data-k="bullets" placeholder="Bullet points, one per line" style="min-height:50px">'+esc((st.bullets||[]).join('\n'))+'</textarea>'+(st.kind==='form'?'<select class="inp" data-k="form_id">'+opts(S.forms,st.form_id,function(x){return x.name},'Choose form')+'</select>':'<div class="row2"><input class="inp" data-k="button_text" placeholder="Button text" value="'+esc(st.button_text)+'"><input class="inp" data-k="button_url" placeholder="Optional https link (default: next step)" value="'+esc(st.button_url||'')+'"></div>');
+      d.querySelectorAll('[data-k]').forEach(function(inp){inp.onchange=inp.oninput=function(){var k=inp.dataset.k;st[k]=k==='bullets'?inp.value.split('\n').map(function(x){return x.trim()}).filter(Boolean):inp.value;if(k==='kind')draw()}});
+      d.querySelector('[data-up]').onclick=function(){if(i>0){steps.splice(i-1,0,steps.splice(i,1)[0]);draw()}};
+      d.querySelector('[data-dn]').onclick=function(){if(i<steps.length-1){steps.splice(i+1,0,steps.splice(i,1)[0]);draw()}};
+      d.querySelector('[data-rm]').onclick=function(){if(st.id)removed.push(st.id);steps.splice(i,1);draw()};
+      host.appendChild(d)})}
+    draw();$('#addstep',el).onclick=function(){steps.push({kind:'page',title:'',headline:'',subheadline:'',bullets:[],button_text:'Continue'});draw()};
+    if(id)$('#del',el).onclick=function(){delRow('crm_funnels',id,'Delete this funnel and its stats?')};
+    $('#save',el).onclick=async function(){
+      var name=val(el,'fnn');if(!name)return toast('Name the funnel');if(!steps.length)return toast('Add a step');
+      for(var i=0;i<steps.length;i++){var s=steps[i];if(!s.headline)return toast('Step '+(i+1)+' needs a headline');if(s.kind==='form'&&!s.form_id)return toast('Step '+(i+1)+' needs a form');if(s.button_url&&!/^https:\/\//.test(s.button_url))return toast('Links must start with https://')}
+      this.disabled=true;
+      try{
+        var fid=id;
+        if(id){var u=await sb.from('crm_funnels').update({name:name,enabled:$('#fne',el).checked}).eq('id',id);if(u.error)throw u.error}
+        else{var c=await sb.from('crm_funnels').insert({workspace_id:S.ws.id,name:name,slug:slugify(name)+'-'+rnd(),enabled:$('#fne',el).checked}).select().single();if(c.error)throw c.error;fid=c.data.id}
+        if(removed.length){var d=await sb.from('crm_funnel_steps').delete().in('id',removed);if(d.error)throw d.error}
+        var rows=steps.map(function(s,i){return {id:s.id||(crypto.randomUUID?crypto.randomUUID():undefined),funnel_id:fid,workspace_id:S.ws.id,position:i,kind:s.kind,title:s.title||'',headline:s.headline||'',subheadline:s.subheadline||'',bullets:s.bullets||[],button_text:s.button_text||'Continue',button_url:s.button_url||null,form_id:s.kind==='form'?s.form_id:null}});
+        var up=await sb.from('crm_funnel_steps').upsert(rows);if(up.error)throw up.error;
+        closeLayer();toast('Funnel saved');reload();
+      }catch(e){this.disabled=false;fail(e)}
+    };
   });
 }
 
