@@ -98,6 +98,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
     <label class="f">Password<input class="inp" type="password" id="aPass" required minlength="8" autocomplete="current-password"></label>
     <div class="err" id="aErr"></div>
     <button class="btn pri" id="aBtn" style="justify-content:center;padding:11px">Sign in</button>
+    <button type="button" class="btn ghost" id="aForgot">Forgot password?</button>
     <button type="button" class="btn ghost" id="aSwitch">New here? Create an account</button>
   </form>
 </div>
@@ -123,19 +124,27 @@ function byId(a,id){return a.filter(function(x){return x.id===id})[0]}
 /* ---------- auth ---------- */
 var signup=false;
 function authUI(){$('#authTitle').textContent=signup?'Create account':'Sign in';$('#aBtn').textContent=signup?'Create account':'Sign in';$('#aSwitch').textContent=signup?'Have an account? Sign in':'New here? Create an account';$('#aErr').textContent=''}
+$('#aForgot').onclick=async function(){
+  var em=$('#aEmail').value.trim();var e=$('#aErr');
+  if(!em){e.style.color='var(--bad)';e.textContent='Type your email above first, then press Forgot password.';return}
+  var r=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});
+  if(r.error){e.style.color='var(--bad)';e.textContent=r.error.message;return}
+  e.style.color='var(--ok)';e.textContent='If that email has an account, a reset link is on its way. Check spam too.';
+};
 $('#aSwitch').onclick=function(){signup=!signup;authUI()};
 $('#authForm').onsubmit=async function(e){
   e.preventDefault();var em=$('#aEmail').value.trim(),pw=$('#aPass').value;$('#aErr').textContent='';$('#aBtn').disabled=true;
   try{
     var r=signup?await sb.auth.signUp({email:em,password:pw}):await sb.auth.signInWithPassword({email:em,password:pw});
     if(r.error)throw r.error;
+    if(signup&&r.data.user&&r.data.user.identities&&r.data.user.identities.length===0){throw new Error('This email already has an account. Switch to Sign in, or press Forgot password to set a new password.')}
     if(signup&&!r.data.session){$('#aErr').style.color='var(--ok)';$('#aErr').textContent='Check your email to confirm, then sign in.';signup=false;authUI();$('#aErr').textContent='Check your email to confirm, then sign in.'}
   }catch(x){$('#aErr').style.color='var(--bad)';$('#aErr').textContent=x.message||'Could not sign in'}
   $('#aBtn').disabled=false;
 };
 async function boot(){
   var r=await sb.auth.getSession();S.user=r.data.session&&r.data.session.user;
-  sb.auth.onAuthStateChange(function(ev,s){var u=s&&s.user;if((u&&u.id)!==(S.user&&S.user.id)){S.user=u;route()}});
+  sb.auth.onAuthStateChange(function(ev,s){if(ev==='PASSWORD_RECOVERY')setTimeout(newPassword,300);var u=s&&s.user;if((u&&u.id)!==(S.user&&S.user.id)){S.user=u;route()}});
   route();
 }
 async function route(){
@@ -148,6 +157,11 @@ async function route(){
     var w=await sb.from('crm_workspaces').select('*').eq('id',m.data[0].workspace_id).single();if(w.error)throw w.error;
     S.ws=w.data;await loadAll();$('#app').classList.remove('hide');render();
   }catch(e){fail(e)}
+}
+function newPassword(){
+  modal('<h3>Set a new password</h3><label class="f">New password<input class="inp" type="password" id="np" minlength="8" autocomplete="new-password"></label><div class="err" id="npe"></div><div style="display:flex;justify-content:flex-end"><button class="btn pri" id="npb">Save password</button></div>',function(el){
+    $('#npb',el).onclick=async function(){var v=$('#np',el).value;if(v.length<8){$('#npe',el).textContent='Use at least 8 characters';return}this.disabled=true;var r=await sb.auth.updateUser({password:v});if(r.error){this.disabled=false;$('#npe',el).textContent=r.error.message;return}closeLayer();toast('Password updated')};
+  },true);
 }
 function askWorkspace(){
   modal('<h3>Name your workspace</h3><p class="dim" style="margin:0">This is your own private CRM. You can use your business name or just call it practice.</p><label class="f">Workspace name<input class="inp" id="wn" value="My company"></label><div style="display:flex;gap:8px;justify-content:space-between"><button class="btn ghost" id="wo">Sign out</button><button class="btn pri" id="wc">Create workspace</button></div>',function(el){
