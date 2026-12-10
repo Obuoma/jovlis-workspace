@@ -108,7 +108,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
 'use strict';
 var SB_URL='https://chjjobasfphnpvmnoemt.supabase.co',SB_KEY='sb_publishable__3LiDGuY7o-0hvNXlYMBsQ_TU7DEZqK';
 var sb=window.__sb||window.supabase.createClient(SB_URL,SB_KEY);
-var S={auto:[],keys:[],forms:[],pages:[],outbox:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
+var S={auto:[],keys:[],forms:[],pages:[],outbox:[],doms:[],user:null,ws:null,view:'dashboard',q:'',filter:'all',contacts:[],companies:[],pipelines:[],stages:[],deals:[],tasks:[],acts:[]};
 var $=function(s,r){return (r||document).querySelector(s)};
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function money(n,c){try{return new Intl.NumberFormat('en',{style:'currency',currency:c||'USD',maximumFractionDigits:0}).format(+n||0)}catch(e){return '$'+(+n||0)}}
@@ -157,30 +157,30 @@ function askWorkspace(){
 }
 async function loadAll(){
   var id=S.ws.id,q=function(t,o){var x=sb.from(t).select('*').eq('workspace_id',id);return o?x.order(o[0],{ascending:o[1]}):x};
-  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(30)]);
+  var r=await Promise.all([q('crm_contacts',['created_at',false]),q('crm_companies',['name',true]),q('crm_pipelines',['position',true]),q('crm_stages',['position',true]),q('crm_deals',['created_at',false]),q('crm_tasks',['due_at',true]),sb.from('crm_activities').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(300),q('crm_automations',['created_at',false]),q('crm_api_keys',['created_at',false]),q('crm_forms',['created_at',false]),q('crm_pages',['created_at',false]),sb.from('crm_outbox').select('*').eq('workspace_id',id).order('created_at',{ascending:false}).limit(30),q('crm_email_domains',['created_at',false])]);
   r.forEach(function(x){if(x.error)throw x.error});
-  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;
+  S.contacts=r[0].data;S.companies=r[1].data;S.pipelines=r[2].data;S.stages=r[3].data;S.deals=r[4].data;S.tasks=r[5].data;S.acts=r[6].data;S.auto=r[7].data;S.keys=r[8].data;S.forms=r[9].data;S.pages=r[10].data;S.outbox=r[11].data;S.doms=r[12].data;
 }
 async function reload(){try{await loadAll();render()}catch(e){fail(e)}}
 
 /* ---------- shell ---------- */
-var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['api','API']];
+var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['email','Email setup'],['api','API']];
 function render(){
   var counts={contacts:S.contacts.length,companies:S.companies.length,deals:S.deals.filter(function(d){return d.status==='open'}).length,tasks:S.tasks.filter(function(t){return !t.done}).length};
   var h='<aside class="side"><div class="logo"><i></i>JOVLIS</div>'+NAV.map(function(n){return '<button class="nav '+(S.view===n[0]?'on':'')+'" data-go="'+n[0]+'">'+n[1]+(counts[n[0]]!=null?'<b>'+counts[n[0]]+'</b>':'')+'</button>'}).join('')+'<div class="sp"></div><div class="who muted" style="padding:8px 10px;font-size:12px">'+esc(S.ws.name)+'<br>'+esc(S.user.email)+'</div><button class="nav" data-act="out">Sign out</button></aside><section class="main"><div class="top"><h2>'+esc((NAV.filter(function(n){return n[0]===S.view})[0]||[0,''])[1])+'</h2>'+topActions()+'</div><div class="page" id="page"></div></section>';
   $('#app').innerHTML=h;
   var p=$('#page');
-  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,api:vApi})[S.view](p);
+  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,api:vApi})[S.view](p);
 }
 function topActions(){
   var a={contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
-    companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
+    companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',email:'<button class="btn pri" data-act="newDomain">+ Connect domain</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
   return a[S.view]||'';
 }
 document.addEventListener('click',function(e){
   var g=e.target.closest('[data-go]');if(g){S.view=g.dataset.go;S.q='';render();return}
   var a=e.target.closest('[data-act]');if(!a)return;var k=a.dataset.act,id=a.dataset.id;
-  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){autoForm()},newKey:newKey,newForm:function(){formForm()},newPage:function(){pageForm()},openForm:function(){formForm(id)},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
+  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){autoForm()},newKey:newKey,newForm:function(){formForm()},newDomain:domainForm,verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openForm:function(){formForm(id)},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
     openContact:function(){contactDrawer(id)},editContact:function(){contactForm(id)},openDeal:function(){dealForm(id)},openCompany:function(){companyForm(id)},
     toggleTask:function(){toggleTask(id)},delTask:function(){delRow('crm_tasks',id,'Delete this task?')},close:closeLayer};
   if(A[k]){e.stopPropagation();A[k]()}
@@ -281,7 +281,7 @@ function taskForm(contactId){
 function contactDrawer(id){
   var c=byId(S.contacts,id);if(!c)return;var co=byId(S.companies,c.company_id);
   var acts=S.acts.filter(function(a){return a.contact_id===id}),deals=S.deals.filter(function(d){return d.contact_id===id}),tasks=S.tasks.filter(function(t){return t.contact_id===id&&!t.done});
-  drawer('<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:46px;height:46px;font-size:16px">'+esc(initials(cname(c)))+'</span><div style="flex:1"><h3>'+esc(cname(c))+'</h3><div class="muted">'+esc([c.job_title,co&&co.name].filter(Boolean).join(' · '))+'</div></div><button class="btn sm" data-act="editContact" data-id="'+id+'">Edit</button><button class="btn sm ghost" data-act="close">Close</button></div>'+
+  drawer('<div style="display:flex;align-items:center;gap:12px"><span class="avatar" style="width:46px;height:46px;font-size:16px">'+esc(initials(cname(c)))+'</span><div style="flex:1"><h3>'+esc(cname(c))+'</h3><div class="muted">'+esc([c.job_title,co&&co.name].filter(Boolean).join(' · '))+'</div></div>'+(c.email?'<button class="btn sm pri" data-act="composeEmail" data-id="'+id+'">Email</button>':'')+'<button class="btn sm" data-act="editContact" data-id="'+id+'">Edit</button><button class="btn sm ghost" data-act="close">Close</button></div>'+
    '<div>'+statusChip(c.status)+(c.tags||[]).map(function(t){return ' <span class="chip lime">'+esc(t)+'</span>'}).join('')+'</div>'+
    '<div class="card panel dim">'+(c.email?'<div>Email: <a href="mailto:'+esc(c.email)+'">'+esc(c.email)+'</a></div>':'')+(c.phone?'<div>Phone: '+esc(c.phone)+'</div>':'')+(c.source?'<div>Source: '+esc(c.source)+'</div>':'')+'<div class="muted">Added '+ago(c.created_at)+'</div></div>'+
    '<div class="card panel"><h3>Log activity</h3><div class="row2" style="margin-bottom:8px"><select class="inp" id="ak"><option>note</option><option>call</option><option>email</option><option>meeting</option><option>sms</option></select><button class="btn pri" id="alog">Log</button></div><textarea class="inp" id="ab" placeholder="What happened?"></textarea></div>'+
@@ -385,14 +385,64 @@ function pageForm(id){
   });
 }
 
+
+/* ---------- email setup & compose ---------- */
+async function domainCall(body,msg){
+  body.workspace_id=S.ws.id;var r=await sb.functions.invoke('crm-email-domain',{body:body});
+  var err=null;if(r.error&&r.error.context&&r.error.context.json){err=await r.error.context.json().catch(function(){return null})}
+  if(r.error||(r.data&&r.data.error)){return fail({message:(err&&err.error)||(r.data&&r.data.error)||r.error.message})}
+  toast(msg||'Done');if(r.data&&r.data.status&&r.data.status!=='verified')toast('Not verified yet. DNS can take a while, try again soon.');closeLayer();reload();
+}
+function vEmail(p){
+  var verified=S.doms.filter(function(d){return d.status==='verified'}).length;
+  p.innerHTML='<div class="card panel"><h3>Sending domains</h3><p class="dim" style="margin-top:0">Connect your own domain so emails to contacts come from you, for example hello@yourcompany.com. Add the DNS records below at your domain provider, then press Verify.</p></div>'+
+  (S.doms.map(function(d){return '<div class="card panel" style="margin-top:14px"><h3><span>'+esc(d.domain)+' <span class="chip '+(d.status==='verified'?'ok':'warn')+'">'+esc(d.status)+'</span></span><span><button class="btn sm" data-act="verifyDomain" data-id="'+d.id+'">Verify</button> <button class="btn sm ghost" data-act="rmDomain" data-id="'+d.id+'">Remove</button></span></h3><div class="muted" style="margin-bottom:8px">Sends as '+esc((d.from_name?d.from_name+' ':'')+'<'+d.from_local+'@'+d.domain+'>')+'</div>'+(d.status==='verified'?'':'<div class="tablewrap" style="max-height:none"><table><thead><tr><th>Type</th><th>Name</th><th>Value</th><th>Priority</th><th>Status</th></tr></thead><tbody>'+(d.records||[]).map(function(x){return '<tr><td>'+esc(x.type)+'</td><td style="word-break:break-all"><code>'+esc(x.name)+'</code></td><td style="word-break:break-all"><code>'+esc(x.value)+'</code> <button class="btn sm ghost" data-copy="'+esc(x.value)+'">Copy</button></td><td>'+esc(x.priority==null?'':x.priority)+'</td><td><span class="chip '+(x.status==='verified'?'ok':'')+'">'+esc(x.status||'pending')+'</span></td></tr>'}).join('')+'</tbody></table></div>')+'</div>'}).join('')||'<div class="card empty" style="margin-top:14px">No domain connected yet.<br><br><button class="btn pri" data-act="newDomain">Connect your domain</button></div>')+
+  (verified?'':'<p class="muted" style="margin-top:14px">Until a domain is verified, emails wait in the Sent messages list.</p>');
+}
+function domainForm(){
+  modal('<h3>Connect a domain</h3><label class="f">Domain<input class="inp" id="dd" placeholder="yourcompany.com"></label><div class="row2"><label class="f">Sender name<input class="inp" id="dn" placeholder="Joy at JOVLIS"></label><label class="f">Sender address (before @)<input class="inp" id="dl" value="hello"></label></div><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="save">Get DNS records</button></div>',function(el){
+    $('#save',el).onclick=function(){var d=val(el,'dd');if(!d)return toast('Enter your domain');this.disabled=true;domainCall({action:'add',domain:d,from_name:val(el,'dn'),from_local:val(el,'dl')},'Domain added: now add the DNS records')};
+  });
+}
+function composeEmail(id){
+  var c=byId(S.contacts,id);if(!c)return;var ok=S.doms.some(function(d){return d.status==='verified'});
+  modal('<h3>Email '+esc(cname(c))+'</h3><div class="muted">To: '+esc(c.email)+'</div>'+(ok?'':'<div class="chip warn">No verified sending domain yet. The email will wait in the Sent messages list until you connect one under Email setup.</div>')+'<label class="f">Subject<input class="inp" id="es"></label><label class="f">Message<textarea class="inp" id="eb" style="min-height:160px"></textarea></label><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="save">Send</button></div>',function(el){
+    $('#save',el).onclick=async function(){this.disabled=true;var r=await sb.rpc('crm_send_email',{p_contact:id,p_subject:val(el,'es'),p_body:$('#eb',el).value});if(r.error){this.disabled=false;return fail(r.error)}closeLayer();toast('Email queued');await loadAll();render();contactDrawer(id)};
+  });
+}
+
 /* ---------- csv ---------- */
 function parseCsv(t){var rows=[],r=[],f='',q=false;for(var i=0;i<t.length;i++){var ch=t[i];if(q){if(ch=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=ch}else if(ch=='"')q=true;else if(ch==','){r.push(f);f=''}else if(ch=='\n'||ch=='\r'){if(ch=='\r'&&t[i+1]=='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=ch}if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(function(x){return x.some(function(y){return y.trim()})})}
 async function importCsv(file){
-  if(!file)return;var rows=parseCsv(await file.text());if(rows.length<2)return toast('CSV needs a header row and data');
-  var h=rows[0].map(function(x){return x.trim().toLowerCase()}),ix=function(n){return h.indexOf(n)};
-  var out=rows.slice(1).map(function(r){var g=function(n){var i=ix(n);return i>-1?(r[i]||'').trim():''};var nm=g('name').split(' ');return {workspace_id:S.ws.id,first_name:g('first_name')||g('first name')||nm[0]||'',last_name:g('last_name')||g('last name')||nm.slice(1).join(' ')||'',email:g('email')||null,phone:g('phone')||null,job_title:g('job_title')||g('title')||null,source:g('source')||'csv import'}}).filter(function(x){return x.first_name||x.last_name||x.email});
-  if(!out.length)return toast('No usable rows. Use columns like first_name,last_name,email,phone');
-  var r=await sb.from('crm_contacts').insert(out);if(r.error)return fail(r.error);toast('Imported '+out.length+' contacts');reload();
+  if(!file)return;var rows=parseCsv(await file.text());document.getElementById('csv').value='';
+  if(rows.length<2)return toast('CSV needs a header row and data');
+  var head=rows[0].map(function(x){return x.trim()}),data=rows.slice(1);
+  var F=[['','Ignore'],['first_name','First name'],['last_name','Last name'],['name','Full name'],['email','Email'],['phone','Phone'],['job_title','Job title'],['company','Company'],['status','Status'],['source','Source'],['tags','Tags (comma or ; separated)']];
+  var guess=function(h){h=h.toLowerCase().replace(/[^a-z]/g,'');var m={firstname:'first_name',first:'first_name',givenname:'first_name',lastname:'last_name',last:'last_name',surname:'last_name',familyname:'last_name',name:'name',fullname:'name',email:'email',emailaddress:'email',mail:'email',phone:'phone',phonenumber:'phone',mobile:'phone',tel:'phone',jobtitle:'job_title',title:'job_title',position:'job_title',company:'company',companyname:'company',organization:'company',organisation:'company',status:'status',source:'source',tags:'tags',tag:'tags'};return m[h]||''};
+  modal('<h3>Import '+data.length+' contacts</h3><p class="dim" style="margin:0">Match each column in your file to a contact field.</p><div id="map" style="display:flex;flex-direction:column;gap:6px;max-height:300px;overflow:auto">'+head.map(function(h,i){var g=guess(h);return '<div class="row2" style="align-items:center"><div><b>'+esc(h||'Column '+(i+1))+'</b><br><span class="muted" style="font-size:12px">'+esc((data[0][i]||'').slice(0,40))+'</span></div><select class="inp" data-col="'+i+'">'+F.map(function(f){return '<option value="'+f[0]+'" '+(f[0]===g?'selected':'')+'>'+f[1]+'</option>'}).join('')+'</select></div>'}).join('')+'</div><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="skipdup" checked> Skip contacts whose email already exists</label><label class="f">Add this tag to everyone (optional)<input class="inp" id="alltag" placeholder="imported-dec"></label><div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn ghost" data-act="close">Cancel</button><button class="btn pri" id="go">Import</button></div>',function(el){
+    $('#go',el).onclick=async function(){
+      var map={};el.querySelectorAll('[data-col]').forEach(function(s){if(s.value)map[s.dataset.col]=s.value});
+      if(!Object.keys(map).length)return toast('Match at least one column');
+      this.disabled=true;this.textContent='Importing...';
+      var emails={};S.contacts.forEach(function(c){if(c.email)emails[c.email.toLowerCase()]=1});
+      var comp={};S.companies.forEach(function(c){comp[c.name.toLowerCase()]=c.id});
+      var skip=$('#skipdup',el).checked,tag=val(el,'alltag'),added=[],dups=0,bad=0,newCo={};
+      data.forEach(function(r){var o={};Object.keys(map).forEach(function(i){var v=(r[i]||'').trim();if(v)o[map[i]]=v});
+        if(o.name&&!o.first_name){var n=o.name.split(/\s+/);o.first_name=n[0];o.last_name=n.slice(1).join(' ')}
+        if(!(o.first_name||o.last_name||o.email)){bad++;return}
+        if(o.email){var k=o.email.toLowerCase();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(o.email)){delete o.email}else if(skip&&emails[k]){dups++;return}else emails[k]=1}
+        if(o.company){var ck=o.company.toLowerCase();if(!comp[ck])newCo[ck]=o.company}
+        added.push(o)});
+      try{
+        var cn=Object.keys(newCo);
+        if(cn.length){var cr=await sb.from('crm_companies').insert(cn.map(function(k){return {workspace_id:S.ws.id,name:newCo[k]}})).select();if(cr.error)throw cr.error;cr.data.forEach(function(c){comp[c.name.toLowerCase()]=c.id})}
+        var out=added.map(function(o){var t=(o.tags||'').split(/[,;]/).map(function(x){return x.trim()}).filter(Boolean);if(tag)t.push(tag);
+          return {workspace_id:S.ws.id,first_name:o.first_name||'',last_name:o.last_name||'',email:o.email||null,phone:o.phone||null,job_title:o.job_title||null,company_id:o.company?comp[o.company.toLowerCase()]:null,status:['lead','prospect','customer','churned','unqualified'].indexOf((o.status||'').toLowerCase())>-1?o.status.toLowerCase():'lead',source:o.source||'csv import',tags:t}});
+        for(var i=0;i<out.length;i+=200){var r=await sb.from('crm_contacts').insert(out.slice(i,i+200));if(r.error)throw r.error}
+        closeLayer();toast('Imported '+out.length+(dups?', skipped '+dups+' duplicates':'')+(bad?', '+bad+' empty rows':''));reload();
+      }catch(e){this.disabled=false;this.textContent='Import';fail(e)}
+    };
+  });
 }
 function exportCsv(){
   var cols=['first_name','last_name','email','phone','job_title','status','source'],q=function(v){return '"'+String(v==null?'':v).replace(/"/g,'""')+'"'};
