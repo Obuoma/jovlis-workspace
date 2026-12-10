@@ -85,6 +85,41 @@ tr.row{cursor:pointer}tr.row:hover td{background:var(--bg2)}
 .task.done span{text-decoration:line-through;color:var(--tx3)}
 #toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--lime);color:#10150a;font-weight:600;padding:9px 16px;border-radius:99px;z-index:90}
 .empty{padding:40px;text-align:center;color:var(--tx3)}
+
+.wfshell{display:flex;height:calc(100vh - 62px)}
+.wfcanvas{flex:1;overflow:auto;background-image:radial-gradient(var(--line2) 1px,transparent 1px);background-size:22px 22px;position:relative}
+#wfinner{display:flex;flex-direction:column;align-items:center;padding:34px 24px 120px;transform-origin:top center;min-width:max-content}
+.wfnode{width:290px;background:var(--bg1);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;display:flex;gap:10px;cursor:pointer;align-items:center;text-align:left}
+.wfnode:hover{border-color:var(--tx3)}.wfnode.sel{border-color:var(--lime);box-shadow:0 0 0 3px var(--limebg)}
+.wfnode.empty{border:1.5px dashed var(--info);background:rgba(110,168,255,.08);color:var(--info);font-weight:700}
+.wfico{width:34px;height:34px;border-radius:9px;background:var(--limebg);color:var(--lime);display:grid;place-items:center;font-size:16px;flex:none}
+.wfnode.empty .wfico{background:rgba(110,168,255,.15);color:var(--info)}
+.wfconn{width:2px;background:var(--line2);height:38px;position:relative;flex:none}
+.wfplus{position:absolute;left:-11px;top:7px;width:24px;height:24px;border-radius:50%;background:var(--bg1);border:1px solid var(--line2);color:var(--tx2);display:grid;place-items:center;cursor:pointer;z-index:2;padding:0;font-size:16px;line-height:1}
+.wfplus:hover{border-color:var(--lime);color:var(--lime)}
+.wfend{background:var(--bg3);color:var(--tx3);font-size:11px;font-weight:700;border-radius:99px;padding:3px 14px;letter-spacing:.06em}
+.wfbranches{display:flex;gap:30px;align-items:flex-start;border-top:2px solid var(--line2);padding-top:0;margin-top:0}
+.wfbr{display:flex;flex-direction:column;align-items:center;min-width:300px;padding-top:12px}
+.wfzoom{position:absolute;left:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;position:sticky;float:left}
+.wfside{width:370px;flex:none;border-left:1px solid var(--line);background:var(--bg1);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.wfgroup h4{margin:10px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--tx3)}
+.wfitem{display:flex;align-items:center;gap:12px;width:100%;padding:9px 10px;border-radius:10px;border:0;background:none;text-align:left;font-weight:600}
+.wfitem:hover{background:var(--bg3)}.wfitem small{margin-left:auto;color:var(--tx3);font-weight:400}
+.fbshell{display:flex;height:calc(100vh - 62px)}
+.fbleft{width:290px;flex:none;border-right:1px solid var(--line);background:var(--bg1);overflow:auto;padding:16px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;border:1px solid var(--line2);border-radius:12px;background:var(--bg2);font-weight:600;font-size:12.5px}
+.tile:hover{border-color:var(--lime);color:var(--lime)}.tile i{font-style:normal;font-size:20px}
+.fbmid{flex:1;overflow:auto;background:var(--bg);padding:30px 16px}
+.fbform{max-width:520px;margin:0 auto;background:var(--bg1);border:1px dashed var(--line2);border-radius:16px;padding:24px}
+.fbfield{padding:8px 10px;border:1.5px solid transparent;border-radius:10px;cursor:pointer;position:relative}
+.fbfield:hover{border-color:var(--line2)}.fbfield.sel{border-color:var(--lime);background:var(--limebg)}
+.fbfield label{display:block;font-size:13px;font-weight:600;color:var(--tx2);margin-bottom:5px}
+.fbfield .fake{background:var(--bg);border:1px solid var(--line2);border-radius:9px;padding:10px 12px;color:var(--tx3);min-height:40px}
+.fbtools{position:absolute;right:6px;top:4px;display:flex;gap:2px}
+.fbright{width:330px;flex:none;border-left:1px solid var(--line);background:var(--bg1);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px}
+.tabs2{display:flex;gap:4px;background:var(--bg);border-radius:10px;padding:3px}.tabs2 button{flex:1;border:0;background:none;padding:7px;border-radius:8px;font-weight:600;color:var(--tx2)}.tabs2 button.on{background:var(--bg3);color:var(--tx)}
+@media(max-width:820px){.wfshell,.fbshell{flex-direction:column;height:auto}.wfside,.fbleft,.fbright{width:auto;border:0;border-top:1px solid var(--line)}.wfbranches{flex-direction:column;border-top:0}}
 @media(max-width:820px){#app{flex-direction:column-reverse}.side{width:auto;flex-direction:row;overflow:auto;padding:6px;border-right:0;border-top:1px solid var(--line)}.side .logo,.side .sp,.side .who{display:none}.nav{flex:1 0 auto;justify-content:center;padding:8px 10px}.nav b{display:none}.grid2{grid-template-columns:1fr}.top{padding:10px 14px;flex-wrap:wrap}.top .inp{max-width:none;flex:1 1 140px}.page{padding:14px}.row2{grid-template-columns:1fr}.board{height:calc(100vh - 220px)}}
 </style>
 </head>
@@ -181,20 +216,20 @@ async function reload(){try{await loadAll();render()}catch(e){fail(e)}}
 var NAV=[['dashboard','Dashboard'],['contacts','Contacts'],['companies','Companies'],['deals','Deals'],['tasks','Tasks'],['automations','Automations'],['forms','Forms & pages'],['funnels','Funnels'],['email','Email setup'],['api','API']];
 function render(){
   var counts={contacts:S.contacts.length,companies:S.companies.length,deals:S.deals.filter(function(d){return d.status==='open'}).length,tasks:S.tasks.filter(function(t){return !t.done}).length};
-  var h='<aside class="side"><div class="logo"><i></i>JOVLIS</div>'+NAV.map(function(n){return '<button class="nav '+(S.view===n[0]?'on':'')+'" data-go="'+n[0]+'">'+n[1]+(counts[n[0]]!=null?'<b>'+counts[n[0]]+'</b>':'')+'</button>'}).join('')+'<div class="sp"></div><div class="who muted" style="padding:8px 10px;font-size:12px">'+esc(S.ws.name)+'<br>'+esc(S.user.email)+'</div><button class="nav" data-act="out">Sign out</button></aside><section class="main"><div class="top"><h2>'+esc((NAV.filter(function(n){return n[0]===S.view})[0]||[0,''])[1])+'</h2>'+topActions()+'</div><div class="page" id="page"></div></section>';
+  var h='<aside class="side"><div class="logo"><i></i>JOVLIS</div>'+NAV.map(function(n){return '<button class="nav '+((S.view===n[0]||(S.view==='builder'&&n[0]==='automations')||(S.view==='formbuilder'&&n[0]==='forms'))?'on':'')+'" data-go="'+n[0]+'">'+n[1]+(counts[n[0]]!=null?'<b>'+counts[n[0]]+'</b>':'')+'</button>'}).join('')+'<div class="sp"></div><div class="who muted" style="padding:8px 10px;font-size:12px">'+esc(S.ws.name)+'<br>'+esc(S.user.email)+'</div><button class="nav" data-act="out">Sign out</button></aside><section class="main"><div class="top"><h2>'+esc(S.view==='builder'?'Workflow':S.view==='formbuilder'?'Form builder':(NAV.filter(function(n){return n[0]===S.view})[0]||[0,''])[1])+'</h2>'+topActions()+'</div><div class="page" id="page"></div></section>';
   $('#app').innerHTML=h;
   var p=$('#page');
-  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,funnels:vFunnels,api:vApi})[S.view](p);
+  ({dashboard:vDash,contacts:vContacts,companies:vCompanies,deals:vDeals,tasks:vTasks,automations:vAuto,forms:vForms,email:vEmail,funnels:vFunnels,builder:vBuilder,formbuilder:vFormBuilder,api:vApi})[S.view](p);
 }
 function topActions(){
-  var a={contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
+  var a={builder:'<input class="inp" id="wfname" placeholder="Workflow name" value="'+esc(S.wf?S.wf.name:'')+'"><label style="display:flex;gap:6px;align-items:center;white-space:nowrap"><input type="checkbox" id="wfen" '+(S.wf&&S.wf.enabled?'checked':'')+'> Published</label><button class="btn" data-act="wfBack">Back</button><button class="btn pri" data-act="wfSave">Save</button>',formbuilder:'<input class="inp" id="fbname" placeholder="Form name" value="'+esc(S.fb?S.fb.f.name:'')+'"><button class="btn" data-act="fbBack">Back</button><button class="btn pri" data-act="fbSave">Save</button>',contacts:'<input class="inp" id="srch" placeholder="Search contacts" value="'+esc(S.q)+'"><button class="btn" data-act="export">Export</button><label class="btn" style="cursor:pointer">Import CSV<input type="file" id="csv" accept=".csv" class="hide"></label><button class="btn pri" data-act="newContact">+ Contact</button>',
     companies:'<button class="btn pri" data-act="newCompany">+ Company</button>',deals:'<button class="btn pri" data-act="newDeal">+ Deal</button>',tasks:'<button class="btn pri" data-act="newTask">+ Task</button>',automations:'<button class="btn pri" data-act="newAuto">+ Automation</button>',funnels:'<button class="btn pri" data-act="newFunnel">+ Funnel</button>',email:'<button class="btn pri" data-act="newDomain">+ Connect domain</button>',forms:'<button class="btn" data-act="newPage">+ Landing page</button><button class="btn pri" data-act="newForm">+ Form</button>',api:'<button class="btn pri" data-act="newKey">+ API key</button>',dashboard:'<button class="btn pri" data-act="newContact">+ Contact</button><button class="btn" data-act="newDeal">+ Deal</button>'};
   return a[S.view]||'';
 }
 document.addEventListener('click',function(e){
   var g=e.target.closest('[data-go]');if(g){S.view=g.dataset.go;S.q='';render();return}
   var a=e.target.closest('[data-act]');if(!a)return;var k=a.dataset.act,id=a.dataset.id;
-  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){autoForm()},newKey:newKey,newForm:function(){formForm()},newDomain:domainForm,newFunnel:function(){funnelForm()},openFunnel:function(){funnelForm(id)},verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openForm:function(){formForm(id)},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
+  var A={out:function(){sb.auth.signOut()},newContact:function(){contactForm()},newCompany:function(){companyForm()},newDeal:function(){dealForm()},newTask:function(){taskForm()},newAuto:function(){openWf()},editAuto:function(){openWf(id)},wfBack:function(){S.view='automations';render()},wfSave:wfSave,selNode:function(){S.pnl={mode:'node',id:id};renderCanvas();renderPanel()},selTrigger:function(){S.pnl={mode:'trigger'};renderCanvas();renderPanel()},addNode:function(){S.pend=id;S.pnl={mode:'actions'};S.wfq='';renderPanel()},delNode:function(){delNode(id)},pickType:function(){addNode(id)},zoomIn:function(){S.zoom=Math.min(1.4,(S.zoom||1)+.1);renderCanvas()},zoomOut:function(){S.zoom=Math.max(.5,(S.zoom||1)-.1);renderCanvas()},newForm:function(){openFb()},openForm:function(){openFb(id)},fbBack:function(){S.view='forms';render()},fbSave:fbSave,fbAdd:function(){fbAdd(id)},fbSel:function(){S.fb.sel=+id;S.fb.tab='field';fbDraw()},fbUp:function(){fbMove(+id,-1)},fbDn:function(){fbMove(+id,1)},fbDel:function(){fbDel(+id)},fbTab:function(){S.fb.tab=id;fbDraw()},newKey:newKey,newDomain:domainForm,newFunnel:function(){funnelForm()},openFunnel:function(){funnelForm(id)},verifyDomain:function(){domainCall({action:'verify',id:id},'Checked')},rmDomain:function(){if(confirm('Remove this domain?'))domainCall({action:'remove',id:id},'Removed')},composeEmail:function(){composeEmail(id)},newPage:function(){pageForm()},openPage:function(){pageForm(id)},retry:function(){sb.from('crm_outbox').update({status:'queued',error:null}).eq('id',id).then(function(r){if(r.error)return fail(r.error);toast('Queued again');reload()})},delAuto:function(){delRow('crm_automations',id,'Delete this automation?')},togAuto:function(){var a=byId(S.auto,id);sb.from('crm_automations').update({enabled:!a.enabled}).eq('id',id).then(function(r){if(r.error)fail(r.error);reload()})},delKey:function(){delRow('crm_api_keys',id,'Revoke this key? Anything using it stops working.')},export:exportCsv,
     openContact:function(){contactDrawer(id)},editContact:function(){contactForm(id)},openDeal:function(){dealForm(id)},openCompany:function(){companyForm(id)},
     toggleTask:function(){toggleTask(id)},delTask:function(){delRow('crm_tasks',id,'Delete this task?')},close:closeLayer};
   if(A[k]){e.stopPropagation();A[k]()}
@@ -315,11 +350,11 @@ var STEPS={create_task:'Create a task',add_tag:'Add tag',remove_tag:'Remove tag'
 var CF={'contact.status':'Contact status','contact.tag':'Contact has tag','contact.source':'Contact source','contact.email':'Contact email','contact.phone':'Contact phone','deal.value':'Deal value','deal.status':'Deal status'};
 var OPS={is:'is',is_not:'is not',contains:'contains',gt:'greater than',lt:'less than',is_empty:'is empty',not_empty:'is not empty'};
 var STATUSES=['lead','prospect','customer','churned','unqualified'];
-function stepText(x){var m={create_task:function(){return 'create task "'+(x.title||'')+'" due in '+(x.due_days==null?1:x.due_days)+'d'},add_tag:function(){return 'add tag "'+x.tag+'"'},remove_tag:function(){return 'remove tag "'+x.tag+'"'},set_status:function(){return 'set status to '+x.status},add_note:function(){return 'add note "'+x.text+'"'},create_deal:function(){return 'create deal "'+(x.title||'New deal')+'" ('+money(x.value||0)+')'},move_deal_stage:function(){var s=byId(S.stages,x.stage_id);return 'move deal to '+(s?s.name:'stage')},set_deal_status:function(){return 'mark deal '+x.status},webhook:function(){return 'POST to '+(x.url||'').replace(/^https:\/\//,'').slice(0,40)},wait:function(){return 'wait '+x.amount+' '+x.unit},condition:function(){return 'IF '+(CF[x.field]||x.field)+' '+(OPS[x.op]||x.op)+' '+(x.value||'')+' (else '+(x.on_false==='skip'?'skip next step':'stop')+')'},send_email:function(){return 'email "'+(x.subject||'')+'"'},send_sms:function(){return 'SMS "'+(x.body||'').slice(0,30)+'"'}};return (m[x.type]||function(){return x.type})()}
-function describe(a){var t=a.trigger_config||{},f=[];Object.keys(t).forEach(function(k){if(t[k])f.push(k==='stage_id'?(byId(S.stages,t[k])||{name:'?'}).name:t[k])});
+function stepText(x){var m={create_task:function(){return 'create task "'+(x.title||'')+'" due in '+(x.due_days==null?1:x.due_days)+'d'},add_tag:function(){return 'add tag "'+x.tag+'"'},remove_tag:function(){return 'remove tag "'+x.tag+'"'},set_status:function(){return 'set status to '+x.status},add_note:function(){return 'add note "'+x.text+'"'},create_deal:function(){return 'create deal "'+(x.title||'New deal')+'" ('+money(x.value||0)+')'},move_deal_stage:function(){var s=byId(S.stages,x.stage_id);return 'move deal to '+(s?s.name:'stage')},set_deal_status:function(){return 'mark deal '+x.status},webhook:function(){return 'POST to '+(x.url||'').replace(/^https:\/\//,'').slice(0,40)},wait:function(){return 'wait '+x.amount+' '+x.unit},condition:function(){return 'IF '+(CF[x.field]||x.field)+' '+(OPS[x.op]||x.op)+' '+(x.value||'')+(x.on_false?' (else '+(x.on_false==='skip'?'skip next step':'stop')+')':'')},send_email:function(){return 'email "'+(x.subject||'')+'"'},send_sms:function(){return 'SMS "'+(x.body||'').slice(0,30)+'"'}};return (m[x.type]||function(){return x.type})()}
+function describe(a){if(a.graph){var n=Object.keys(a.graph.nodes||{}).length;return 'When '+TRG[a.trigger][0].toLowerCase()+' → '+n+' step'+(n===1?'':'s')+(Object.keys(a.trigger_config||{}).length?' (filtered)':'')}var t=a.trigger_config||{},f=[];Object.keys(t).forEach(function(k){if(t[k])f.push(k==='stage_id'?(byId(S.stages,t[k])||{name:'?'}).name:t[k])});
   return 'When '+TRG[a.trigger][0].toLowerCase()+(f.length?' ['+f.join(', ')+']':'')+' → '+(a.steps||[]).map(stepText).join(' → ')}
 function vAuto(p){
-  p.innerHTML=S.auto.length?'<div class="card panel">'+S.auto.map(function(a){return '<div class="task"><span style="flex:1"><b>'+esc(a.name)+'</b><br><span class="muted">'+esc(describe(a))+'</span></span><span class="chip">'+a.runs+' runs</span><button class="btn sm" data-act="togAuto" data-id="'+a.id+'">'+(a.enabled?'On':'Off')+'</button><button class="btn sm ghost" data-act="delAuto" data-id="'+a.id+'">Delete</button></div>'}).join('')+'</div>':'<div class="card empty">No automations yet.<br>Example: when a deal is won, wait 1 day, then create a task "Ask for a review".<br><br><button class="btn pri" data-act="newAuto">Create automation</button></div>';
+  p.innerHTML=S.auto.length?'<div class="card panel">'+S.auto.map(function(a){return '<div class="task"><span style="flex:1"><b>'+esc(a.name)+'</b><br><span class="muted">'+esc(describe(a))+'</span></span><span class="chip">'+a.runs+' runs</span><button class="btn sm" data-act="editAuto" data-id="'+a.id+'">Edit</button><button class="btn sm" data-act="togAuto" data-id="'+a.id+'">'+(a.enabled?'On':'Off')+'</button><button class="btn sm ghost" data-act="delAuto" data-id="'+a.id+'">Delete</button></div>'}).join('')+'</div>':'<div class="card empty">No automations yet.<br>Example: when a deal is won, wait 1 day, then create a task "Ask for a review".<br><br><button class="btn pri" data-act="newAuto">Create automation</button></div>';
   var nc=S.outbox.some(function(o){return o.status==='not_configured'});
   p.innerHTML+='<div class="card panel" style="margin-top:14px"><h3>Sent messages (email and SMS)</h3>'+(nc?'<div class="chip warn" style="margin-bottom:10px">Email/SMS sending is not connected yet. Messages wait here until a provider key is added.</div>':'')+(S.outbox.map(function(o){return '<div class="task"><span class="chip">'+o.channel+'</span><span style="flex:1">'+esc((o.subject||o.body).slice(0,70))+' <span class="muted">to '+esc(o.to_addr||'')+'</span></span><span class="chip '+(o.status==='sent'?'ok':o.status==='failed'?'bad':'warn')+'">'+o.status+'</span>'+(o.status==='failed'||o.status==='not_configured'?'<button class="btn sm" data-act="retry" data-id="'+o.id+'">Retry</button>':'')+'</div>'}).join('')||'<div class="empty">Nothing sent yet.</div>')+'</div>';
 }
@@ -469,6 +504,164 @@ function funnelForm(id){
       }catch(e){this.disabled=false;fail(e)}
     };
   });
+}
+
+
+/* ---------- visual workflow builder ---------- */
+var GROUPS=[['Contact',['add_tag','remove_tag','set_status','add_note','create_task']],['Deals',['create_deal','move_deal_stage','set_deal_status']],['Communication',['send_email','send_sms','webhook']],['Logic',['condition','wait']]];
+var ICON={add_tag:'🏷',remove_tag:'🏷',set_status:'◉',add_note:'☰',create_task:'✓',create_deal:'◆',move_deal_stage:'➜',set_deal_status:'◆',send_email:'✉',send_sms:'💬',webhook:'⇢',condition:'⑂',wait:'⏱'};
+var TGROUPS=[['Contact',['contact_created','contact_status_changed','contact_tag_added','contact_tag_removed']],['Deals',['deal_created','deal_stage_changed','deal_won','deal_lost']],['Tasks and activity',['task_created','task_completed','task_overdue','note_added']],['Forms',['form_submitted']]];
+function nid(){return 'n'+Math.random().toString(36).slice(2,7)}
+function defaults(t){return ({create_task:{title:'',due_days:1},add_tag:{tag:''},remove_tag:{tag:''},set_status:{status:'lead'},add_note:{text:''},create_deal:{title:'',value:0},move_deal_stage:{stage_id:(S.stages[0]||{}).id||''},set_deal_status:{status:'open'},send_email:{subject:'',body:''},send_sms:{body:''},webhook:{url:''},condition:{field:'contact.status',op:'is',value:''},wait:{amount:1,unit:'days'}})[t]||{}}
+function stepsToGraph(steps){var nodes={},ids=(steps||[]).map(nid);(steps||[]).forEach(function(st,i){var n=Object.assign({},st);delete n.on_false;delete n.skip;if(st.type==='condition'){n.yes=ids[i+1]||null;n.no=st.on_false==='skip'?(ids[i+1+(st.skip||1)]||null):null}else n.next=ids[i+1]||null;nodes[ids[i]]=n});return {start:ids[0]||null,nodes:nodes}}
+function openWf(id){
+  var a=id?byId(S.auto,id):null;
+  S.wf=a?{id:a.id,name:a.name,enabled:a.enabled,trigger:a.trigger,tc:Object.assign({},a.trigger_config||{}),graph:JSON.parse(JSON.stringify(a.graph||stepsToGraph(a.steps)))}:{id:null,name:'New workflow',enabled:true,trigger:'',tc:{},graph:{start:null,nodes:{}}};
+  S.pnl={mode:'trigger'};S.zoom=1;S.view='builder';render();
+}
+function pget(ref){var g=S.wf.graph;if(ref==='start')return g.start;var x=ref.split('|');return g.nodes[x[0]][x[1]]||null}
+function pset(ref,v){var g=S.wf.graph;if(ref==='start'){g.start=v;return}var x=ref.split('|');g.nodes[x[0]][x[1]]=v}
+function addNode(type){
+  var g=S.wf.graph;if(Object.keys(g.nodes).length>=50)return toast('A workflow can have up to 50 steps');
+  var id=nid(),old=pget(S.pend),n=Object.assign({type:type},defaults(type));
+  if(type==='condition'){n.yes=old;n.no=null}else n.next=old;
+  g.nodes[id]=n;pset(S.pend,id);S.pnl={mode:'node',id:id};renderCanvas();renderPanel();
+}
+function delNode(id){
+  var g=S.wf.graph,n=g.nodes[id];if(!n)return;
+  var keep=n.type==='condition'?n.yes:n.next;
+  if(n.type==='condition'&&n.no&&!confirm('Deleting this if/else removes the "No" branch. Continue?'))return;
+  if(g.start===id)g.start=keep;
+  Object.keys(g.nodes).forEach(function(k){var m=g.nodes[k];['next','yes','no'].forEach(function(slot){if(m[slot]===id)m[slot]=keep})});
+  delete g.nodes[id];S.pnl={mode:'trigger'};renderCanvas();renderPanel();
+}
+function nodeSummary(n){return stepText(n)}
+function conn(ref){return '<div class="wfconn"><button class="wfplus" data-act="addNode" data-id="'+esc(ref)+'" title="Add step">+</button></div>'}
+function chain(ref){
+  var g=S.wf.graph,id=pget(ref),h=conn(ref);
+  if(!id||!g.nodes[id])return h+'<div class="wfend">END</div>';
+  var n=g.nodes[id],sel=S.pnl&&S.pnl.mode==='node'&&S.pnl.id===id;
+  h+='<div class="wfnode '+(sel?'sel':'')+'" data-act="selNode" data-id="'+id+'"><span class="wfico">'+(ICON[n.type]||'•')+'</span><div style="flex:1;min-width:0"><b>'+esc(STEPS[n.type]||n.type)+'</b><div class="muted" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">'+esc(nodeSummary(n))+'</div></div><button class="btn sm ghost" data-act="delNode" data-id="'+id+'" title="Delete">✕</button></div>';
+  if(n.type==='condition'){
+    h+='<div class="wfconn" style="height:22px"></div><div class="wfbranches">'+['yes','no'].map(function(sl){return '<div class="wfbr"><span class="chip '+(sl==='yes'?'ok':'bad')+'">'+(sl==='yes'?'Yes':'No')+'</span>'+chain(id+'|'+sl)+'</div>'}).join('')+'</div>';
+  }else h+=chain(id+'|next');
+  return h;
+}
+function renderCanvas(){
+  var c=$('#wfcanvas');if(!c)return;var st=c.scrollTop,sl=c.scrollLeft,w=S.wf;
+  var tsel=S.pnl&&S.pnl.mode==='trigger';
+  var trig=w.trigger?'<div class="wfnode '+(tsel?'sel':'')+'" data-act="selTrigger"><span class="wfico">⚡</span><div style="flex:1;min-width:0"><b>'+esc(TRG[w.trigger][0])+'</b><div class="muted" style="font-size:12px">'+esc(Object.keys(w.tc).map(function(k){return k==='stage_id'?(byId(S.stages,w.tc[k])||{name:'?'}).name:k==='form_id'?(byId(S.forms,w.tc[k])||{name:'?'}).name:w.tc[k]}).join(', ')||'Any')+'</div></div></div>':'<div class="wfnode empty '+(tsel?'sel':'')+'" data-act="selTrigger"><span class="wfico">+</span>Add new trigger</div>';
+  c.innerHTML='<div id="wfinner" style="transform:scale('+(S.zoom||1)+')">'+trig+(w.trigger?chain('start'):'<div class="wfconn"></div><div class="wfend">END</div>')+'</div><div style="position:sticky;left:14px;bottom:14px;display:flex;flex-direction:column;gap:6px;width:40px;margin-top:-150px"><button class="btn" data-act="zoomIn">+</button><button class="btn" data-act="zoomOut">−</button></div>';
+  c.scrollTop=st;c.scrollLeft=sl;
+}
+function renderList(){
+  var q=(S.wfq||'').toLowerCase(),h='';
+  GROUPS.forEach(function(g){var it=g[1].filter(function(k){return !q||STEPS[k].toLowerCase().indexOf(q)>-1});if(!it.length)return;
+    h+='<div class="wfgroup"><h4>'+g[0]+'</h4>'+it.map(function(k){return '<button class="wfitem" data-act="pickType" data-id="'+k+'"><span class="wfico">'+ICON[k]+'</span>'+esc(STEPS[k])+'<small>›</small></button>'}).join('')+'</div>'});
+  var l=$('#wflist');if(l)l.innerHTML=h||'<div class="muted">No matching actions</div>';
+}
+function renderPanel(){
+  var pn=$('#wfpanel');if(!pn)return;var m=S.pnl||{mode:'trigger'};
+  if(m.mode==='actions'){
+    pn.innerHTML='<div style="display:flex;align-items:center"><h3 style="flex:1">Actions</h3><button class="btn sm ghost" data-act="selTrigger">✕</button></div><input class="inp" id="wfq" placeholder="Search actions" autocomplete="off"><div id="wflist"></div>';renderList();var q=$('#wfq');if(q)q.focus();return;
+  }
+  if(m.mode==='node'){
+    var n=S.wf.graph.nodes[m.id];if(!n){S.pnl={mode:'trigger'};return renderPanel()}
+    var f=stepFields(n.type).replace(/<select class="inp" data-k="on_false">.*?<\/select>/,'');
+    pn.innerHTML='<div style="display:flex;align-items:center;gap:10px"><span class="wfico">'+ICON[n.type]+'</span><h3 style="flex:1">'+esc(STEPS[n.type])+'</h3></div><div class="muted" style="font-size:12.5px">'+(n.type==='condition'?'Contacts that match go down the Yes branch, the rest go down No.':n.type==='wait'?'The workflow pauses here, then continues.':'Use {{first_name}} and {{last_name}} in text.')+'</div><div style="display:flex;flex-direction:column;gap:8px" id="nf">'+f+'</div><button class="btn bad" data-act="delNode" data-id="'+m.id+'">Delete step</button>';
+    pn.querySelectorAll('[data-k]').forEach(function(i){var v=n[i.dataset.k];if(v!=null)i.value=v;i.style.width='100%';i.style.flex='none'});return;
+  }
+  var t=S.wf.trigger;
+  pn.innerHTML='<h3>Trigger</h3>'+(t?'':'<div class="muted">Choose what starts this workflow.</div>')+'<label class="f">When<select class="inp" id="wtr"><option value="">Choose a trigger</option>'+TGROUPS.map(function(g){return '<optgroup label="'+g[0]+'">'+g[1].map(function(k){return '<option value="'+k+'" '+(t===k?'selected':'')+'>'+TRG[k][0]+'</option>'}).join('')+'</optgroup>'}).join('')+'</select></label>'+(t?'<div id="tf">'+triggerFields(t)+'</div>':'');
+  pn.querySelectorAll('[data-t]').forEach(function(i){if(S.wf.tc[i.dataset.t])i.value=S.wf.tc[i.dataset.t]});
+}
+function vBuilder(p){
+  p.style.padding='0';p.style.overflow='hidden';
+  p.innerHTML='<div class="wfshell"><div class="wfcanvas" id="wfcanvas"></div><aside class="wfside" id="wfpanel"></aside></div>';
+  renderCanvas();renderPanel();
+}
+document.addEventListener('input',function(e){
+  var t=e.target;if(!S.wf||S.view!=='builder')return;
+  if(t.id==='wfname'){S.wf.name=t.value;return}if(t.id==='wfen'){S.wf.enabled=t.checked;return}
+  if(t.id==='wfq'){S.wfq=t.value;renderList();return}
+  if(t.id==='wtr'){S.wf.trigger=t.value;S.wf.tc={};renderPanel();renderCanvas();return}
+  if(!t.closest||!t.closest('#wfpanel'))return;
+  if(t.dataset.t!=null&&t.dataset.t!==''){var v=t.value.trim();if(v)S.wf.tc[t.dataset.t]=v;else delete S.wf.tc[t.dataset.t];renderCanvas();return}
+  if(t.dataset.k&&S.pnl&&S.pnl.mode==='node'){var n=S.wf.graph.nodes[S.pnl.id];if(n){n[t.dataset.k]=t.type==='number'?(+t.value||0):t.value;renderCanvas()}}
+});
+document.addEventListener('change',function(e){if(S.view==='builder'&&e.target.id==='wfen')S.wf.enabled=e.target.checked});
+function validWf(){
+  var w=S.wf,g=w.graph;if(!w.trigger)return 'Choose a trigger first';if(!g.start)return 'Add at least one step';
+  var seen={},q=[g.start],bad=null;
+  while(q.length&&!bad){var id=q.pop();if(!id||seen[id]||!g.nodes[id])continue;seen[id]=1;var n=g.nodes[id],l=STEPS[n.type];
+    if(n.type==='webhook'&&!/^https:\/\//.test(n.url||''))bad=l+' needs an https URL';
+    else if((n.type==='add_tag'||n.type==='remove_tag')&&!n.tag)bad=l+' needs a tag';
+    else if(n.type==='wait'&&!(n.amount>0))bad='Wait needs an amount';
+    else if(n.type==='condition'&&['is_empty','not_empty'].indexOf(n.op)<0&&!n.value)bad='If / else needs a value';
+    else if((n.type==='send_email'&&!(n.subject&&n.body))||(n.type==='send_sms'&&!n.body))bad=l+' needs message text';
+    else if(n.type==='move_deal_stage'&&!n.stage_id)bad=l+' needs a stage';
+    ['next','yes','no'].forEach(function(k){if(n[k])q.push(n[k])})}
+  if(bad)return bad;
+  if(['contact_tag_added','contact_tag_removed'].indexOf(w.trigger)>-1&&!w.tc.tag)return 'Choose the tag this trigger watches';
+  return null;
+}
+async function wfSave(){
+  var err=validWf();if(err)return toast(err);
+  var w=S.wf,g=w.graph,keep={},q=[g.start];
+  while(q.length){var id=q.pop();if(!id||keep[id]||!g.nodes[id])continue;keep[id]=g.nodes[id];['next','yes','no'].forEach(function(k){if(g.nodes[id][k])q.push(g.nodes[id][k])})}
+  var row={workspace_id:S.ws.id,name:(w.name||'').trim()||TRG[w.trigger][0],trigger:w.trigger,trigger_config:w.tc,steps:[],graph:{start:g.start,nodes:keep},enabled:!!w.enabled};
+  var r=w.id?await sb.from('crm_automations').update(row).eq('id',w.id):await sb.from('crm_automations').insert(row);
+  if(r.error)return fail(r.error);toast('Workflow saved');S.view='automations';reload();
+}
+
+/* ---------- visual form builder ---------- */
+var TILES=[['first_name','First name','👤','text'],['last_name','Last name','👤','text'],['email','Email','✉','email'],['phone','Phone','☎','tel'],['job_title','Job title','💼','text'],['','Short text','▭','text'],['message','Long text','☰','textarea']];
+function openFb(id){
+  var f=id?byId(S.forms,id):null;
+  S.fb={id:id||null,f:f?JSON.parse(JSON.stringify(f)):{name:'New form',fields:[{key:'first_name',label:'First name',type:'text',required:true},{key:'email',label:'Email',type:'email',required:true}],button_text:'Submit',success_message:'Thanks! We will be in touch.',redirect_url:'',tags:[],enabled:true},sel:null,tab:'settings'};
+  S.view='formbuilder';render();
+}
+function fbAdd(i){
+  var t=TILES[+i],fs=S.fb.f.fields;if(fs.length>=30)return toast('Up to 30 fields');
+  var key=t[0]||('field_'+(fs.length+1));if(t[0]&&fs.some(function(x){return x.key===t[0]})){if(t[0]!=='message')return toast(t[1]+' is already in the form');key='message_'+(fs.length+1)}
+  fs.push({key:key,label:t[1],type:t[3],required:false});S.fb.sel=fs.length-1;S.fb.tab='field';fbDraw();
+}
+function fbMove(i,d){var fs=S.fb.f.fields,j=i+d;if(j<0||j>=fs.length)return;var x=fs.splice(i,1)[0];fs.splice(j,0,x);S.fb.sel=j;fbDraw()}
+function fbDel(i){S.fb.f.fields.splice(i,1);S.fb.sel=null;S.fb.tab='settings';fbDraw()}
+function fbDraw(){
+  var b=S.fb,f=b.f,m=$('#fbmid'),r=$('#fbright');if(!m)return;
+  m.innerHTML='<div class="fbform">'+f.fields.map(function(x,i){return '<div class="fbfield '+(b.sel===i?'sel':'')+'" data-act="fbSel" data-id="'+i+'"><label>'+esc(x.label)+(x.required?' *':'')+'</label><div class="fake" style="'+(x.type==='textarea'?'min-height:80px':'')+'">'+esc(({email:'name@example.com',tel:'+49 ...',textarea:'Type your message'})[x.type]||'')+'</div>'+(b.sel===i?'<div class="fbtools"><button class="btn sm ghost" data-act="fbUp" data-id="'+i+'">↑</button><button class="btn sm ghost" data-act="fbDn" data-id="'+i+'">↓</button><button class="btn sm ghost" data-act="fbDel" data-id="'+i+'">✕</button></div>':'')+'</div>'}).join('')+'<div style="margin-top:14px"><div class="btn pri" style="width:100%;justify-content:center;padding:12px">'+esc(f.button_text||'Submit')+'</div></div></div>';
+  var x=f.fields[b.sel];
+  r.innerHTML='<div class="tabs2"><button data-act="fbTab" data-id="field" class="'+(b.tab==='field'?'on':'')+'">Field</button><button data-act="fbTab" data-id="settings" class="'+(b.tab==='settings'?'on':'')+'">Form settings</button></div>'+
+   (b.tab==='field'&&x?'<label class="f">Label<input class="inp" data-fk="label" value="'+esc(x.label)+'"></label><label class="f">Field key<input class="inp" data-fk="key" value="'+esc(x.key)+'"></label><div class="muted" style="font-size:12px">Keys first_name, last_name, email, phone, job_title fill the contact. Other keys are saved in the submission note.</div><label class="f">Type<select class="inp" data-fk="type">'+Object.keys(FT).map(function(k){return '<option value="'+k+'" '+(x.type===k?'selected':'')+'>'+FT[k]+'</option>'}).join('')+'</select></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fk="required" '+(x.required?'checked':'')+'> Required</label>':
+   '<label class="f">Button text<input class="inp" data-fs="button_text" value="'+esc(f.button_text)+'"></label><label class="f">Thank-you message<input class="inp" data-fs="success_message" value="'+esc(f.success_message)+'"></label><label class="f">Redirect after submit (https, optional)<input class="inp" data-fs="redirect_url" value="'+esc(f.redirect_url||'')+'"></label><label class="f">Tags to add (comma)<input class="inp" data-fs="tags" value="'+esc((f.tags||[]).join(', '))+'"></label><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" data-fs="enabled" '+(f.enabled?'checked':'')+'> Accepting submissions</label>'+(b.id?'<button class="btn bad" id="fbdel">Delete form</button>':''));
+  var d=$('#fbdel');if(d)d.onclick=function(){delRow('crm_forms',b.id,'Delete this form and its submissions?')};
+}
+function vFormBuilder(p){
+  p.style.padding='0';p.style.overflow='hidden';
+  p.innerHTML='<div class="fbshell"><aside class="fbleft"><h3 style="margin-bottom:4px">Form elements</h3><div class="muted" style="margin-bottom:12px;font-size:12.5px">Click an element to add it.</div><div class="tiles">'+TILES.map(function(t,i){return '<button class="tile" data-act="fbAdd" data-id="'+i+'"><i>'+t[2]+'</i>'+t[1]+'</button>'}).join('')+'</div></aside><div class="fbmid" id="fbmid"></div><aside class="fbright" id="fbright"></aside></div>';
+  fbDraw();
+}
+document.addEventListener('input',function(e){
+  var t=e.target;if(!S.fb||S.view!=='formbuilder')return;
+  if(t.id==='fbname'){S.fb.f.name=t.value;return}
+  if(t.dataset.fk!=null&&t.dataset.fk!==''){var x=S.fb.f.fields[S.fb.sel];if(!x)return;var k=t.dataset.fk;x[k]=t.type==='checkbox'?t.checked:t.value;if(k==='key')x.key=t.value.toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,40);var m=$('#fbmid');var sc=m.scrollTop;fbPreviewOnly();m.scrollTop=sc;return}
+  if(t.dataset.fs){var f=S.fb.f,k2=t.dataset.fs;f[k2]=t.type==='checkbox'?t.checked:(k2==='tags'?t.value.split(',').map(function(z){return z.trim()}).filter(Boolean):t.value);if(k2==='button_text')fbPreviewOnly()}
+});
+function fbPreviewOnly(){var r=$('#fbright'),st=r.scrollTop,act=document.activeElement,id=act&&act.dataset?(act.dataset.fk||act.dataset.fs):null,pos=act&&act.selectionStart;
+  var m=$('#fbmid');var tmp=document.createElement('div');var keepR=r.innerHTML;fbDrawMid();}
+function fbDrawMid(){var b=S.fb,f=b.f,m=$('#fbmid');m.innerHTML='<div class="fbform">'+f.fields.map(function(x,i){return '<div class="fbfield '+(b.sel===i?'sel':'')+'" data-act="fbSel" data-id="'+i+'"><label>'+esc(x.label)+(x.required?' *':'')+'</label><div class="fake" style="'+(x.type==='textarea'?'min-height:80px':'')+'">'+esc(({email:'name@example.com',tel:'+49 ...',textarea:'Type your message'})[x.type]||'')+'</div>'+(b.sel===i?'<div class="fbtools"><button class="btn sm ghost" data-act="fbUp" data-id="'+i+'">↑</button><button class="btn sm ghost" data-act="fbDn" data-id="'+i+'">↓</button><button class="btn sm ghost" data-act="fbDel" data-id="'+i+'">✕</button></div>':'')+'</div>'}).join('')+'<div style="margin-top:14px"><div class="btn pri" style="width:100%;justify-content:center;padding:12px">'+esc(f.button_text||'Submit')+'</div></div></div>'}
+async function fbSave(){
+  var b=S.fb,f=b.f,name=(f.name||'').trim();
+  if(!name)return toast('Give the form a name');
+  var fields=f.fields.map(function(x){return {label:(x.label||'').trim(),key:(x.key||'').trim()||slugify(x.label).replace(/-/g,'_'),type:x.type,required:!!x.required}}).filter(function(x){return x.label&&x.key});
+  if(!fields.length)return toast('Add at least one field');
+  var seen={};for(var i=0;i<fields.length;i++){if(seen[fields[i].key])return toast('Two fields share the key "'+fields[i].key+'"');seen[fields[i].key]=1}
+  var rd=(f.redirect_url||'').trim();if(rd&&!/^https:\/\//.test(rd))return toast('Redirect must start with https://');
+  var row={workspace_id:S.ws.id,name:name,fields:fields,button_text:f.button_text||'Submit',success_message:f.success_message||'Thanks!',redirect_url:rd||null,tags:f.tags||[],enabled:!!f.enabled};
+  if(!b.id)row.slug=slugify(name)+'-'+rnd();
+  var r=b.id?await sb.from('crm_forms').update(row).eq('id',b.id):await sb.from('crm_forms').insert(row);
+  if(r.error)return fail(r.error);toast('Form saved');S.view='forms';reload();
 }
 
 /* ---------- csv ---------- */
