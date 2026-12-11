@@ -1,95 +1,132 @@
-# GHL live integration test plan (dev only)
+# GHL live integration test plan (dev only), revision 2
 
-Status: **PROPOSED, NOT ACTIVATED.** Nothing in this plan has been run against GoHighLevel. No workflow, tag, template or contact has been created. Activation waits for Joy's written confirmation of the test contact and the workflow below.
+Status: **APPROVED IN PRINCIPLE BY JOY (2026-12-11), NOT ACTIVATED.** Nothing has been created in GoHighLevel. Activation waits for Joy to confirm the staff test contact.
 
-Location: JOVLIS sub-account (location id held in the `GHL_LOCATION_ID` edge-function secret on `jovlis-dev`; never in this repo).
-Supabase side: `jovlis-dev` only. Production Supabase is not touched.
+Revision 2 applies Joy's corrections: separate badge and certificate workflows, mandatory native confirmation, extra safeguards, notification and rollback checks.
 
-## 1. Scopes (Private Integration token)
+Supabase side: `jovlis-dev` only. Production Supabase is not touched. Existing GHL workflows, products, communities and credentials are not touched.
 
-Scopes come from the GHL operation catalogue (`requiredScopes` per operation, checked 2026-12-11). Least privilege for this test:
+## 1. Secrets
 
-| Scope | Why | Operations used |
+| Secret | Where | Who sets it | Status (checked 2026-12-11, by name only) |
+|---|---|---|---|
+| `GHL_PRIVATE_INTEGRATION_TOKEN` | jovlis-dev Edge Function secrets | Joy | present |
+| `GHL_LOCATION_ID` | jovlis-dev Edge Function secrets | Joy | present |
+| `GHL_WEBHOOK_SECRET` | jovlis-dev Supabase Vault | generated inside the database (64 hex chars) | present |
+| `WORKER_INVOKE_SECRET` | jovlis-dev Supabase Vault | generated inside the database (64 hex chars) | present |
+
+- The two generated secrets were created with `vault.create_secret(gen_random_bytes(32))` inside Postgres. Their values have never been printed, logged, committed or sent in chat.
+- Edge functions read them through `lab_integration_secret()`, which only the service role can call and which returns nothing for any other name.
+- Joy needs `GHL_WEBHOOK_SECRET` once, to paste into the GHL webhook header. Read it privately in the Supabase dashboard SQL editor (jovlis-dev): `select decrypted_secret from vault.decrypted_secrets where name = 'GHL_WEBHOOK_SECRET';`
+- Presence was checked through the deployed `ghl-worker` health action, which returns true/false only.
+
+## 2. Private Integration setup (GHL sub-account)
+
+From HighLevel's "Private Integrations: Everything you need to know":
+1. In the JOVLIS sub-account, open **Settings > Private Integrations** and click **Create New Integration**.
+2. Name: `JOVLIS DEV Credential Test`. Description: `Dev-only: adds/removes test trigger tags on one staff test contact.`
+3. Scopes: select **only** `View Contacts` (`contacts.readonly`) and `Edit Contacts` (`contacts.write`).
+4. Create, then copy the token straight into the jovlis-dev Edge Function secret `GHL_PRIVATE_INTEGRATION_TOKEN`. HighLevel shows the token once.
+5. After the test, rotate the token with **Rotate and expire this token now**, or delete the integration.
+
+Editing scopes later does not issue a new token. HighLevel recommends rotating every 90 days.
+
+## 3. Workflows (four, all in Draft until the contact is confirmed)
+
+Confirmation must come from GHL's native **Badge Issued** and **Certificate Issued** triggers. A webhook inside the issuing workflow is not enough, so each credential type has an issuing workflow and a confirmation workflow.
+
+| Workflow | Trigger and filter | Actions |
 |---|---|---|
-| `contacts.readonly` | Read the test contact back and confirm tags | `GET /contacts/{contactId}` |
-| `contacts.write` | Find-or-create the test contact; add and remove the trigger tag | `POST /contacts/upsert`, `POST /contacts/{id}/tags`, `DELETE /contacts/{id}/tags` |
+| **JOVLIS — DEV — Badge Integration Test** | Contact Tag Added = `jovlis-dev-badge-test`; filter: contact id = test contact | 1. Issue Badge: `JOVLIS DEV TEST BADGE`. 2. Remove tag `jovlis-dev-badge-test`. |
+| **JOVLIS — DEV — Badge Integration Test — Confirmation** | Badge Issued, badge = `JOVLIS DEV TEST BADGE`; filter: contact id = test contact | Custom Webhook (below), `?kind=badge` |
+| **JOVLIS — DEV — Certificate Integration Test** | Contact Tag Added = `jovlis-dev-certificate-test`; filter: contact id = test contact | 1. Issue Certificate: `JOVLIS DEV TEST CERTIFICATE`. 2. Remove tag `jovlis-dev-certificate-test`. |
+| **JOVLIS — DEV — Certificate Integration Test — Confirmation** | Certificate Issued, certificate = `JOVLIS DEV TEST CERTIFICATE`; filter: contact id = test contact | Custom Webhook (below), `?kind=certificate` |
 
-Not requested: workflows (the Workflow API returns 403 for this location anyway), courses, payments, conversations, calendars, opportunities, locations write, users. If the existing token carries more scopes than these, the worker still calls only the four endpoints above; the token should ideally be re-issued with only these two scopes.
+Settings for all four: allow re-entry **off**. No email, SMS, course, offer, group or community actions.
 
-Notes:
-- `POST /contacts/upsert` with a `tags` field **replaces all of a contact's tags**, so the worker never sends `tags` on upsert; tags change only through the add/remove endpoints.
-- `GET /contacts/lookup` is documented as OAuth-only, so it is not used with a Private Integration token.
-- Rate limit: 100 requests / 10 s, 200k / day. The test uses fewer than 30 requests.
+Custom Webhook action (confirmation workflows):
+- Method `POST`, URL `https://rutyjzsmwjlpsficxfxx.supabase.co/functions/v1/ghl-webhook?kind=badge` (or `kind=certificate`).
+- Header `x-jovlis-webhook-secret` = the Vault value. Header `content-type: application/json`.
+- Raw JSON body: `{"contact_id": "{{contact.id}}", "template_name": "JOVLIS DEV TEST BADGE"}`. Use `JOVLIS DEV TEST CERTIFICATE` in the certificate workflow.
 
-## 2. Test contact
+## 4. Test contact requirements
 
-- One staff-owned contact, named by Joy (an address Joy controls, e.g. a `+test` alias). Proposed display name: `JOVLIS DEV TEST`.
-- Must not be a student, must not be in any existing course, offer, group or workflow.
-- The contact's GHL id is stored only in the dev database (`lab.ghl_contacts`), never in the repo or docs.
+Joy names one contact that meets all of these:
+- An email address JOVLIS staff control, ideally a new alias such as `name+jovlis-dev-test@…`, so no real student can match it.
+- Created fresh for this test. Not a student, buyer or lead.
+- No tags; not in any course, offer, membership, community group, pipeline or active workflow. This is checked in the dashboard before activation, because the Workflow API is not enabled for this location.
+- Display name `JOVLIS DEV TEST`.
+- Linked in dev with `lab_admin_link_test_contact`, which records who confirmed it and puts the contact id on the allowlist.
 
-## 3. Test credential templates (created by Joy or with Joy's go-ahead in the GHL dashboard)
+The worker never upserts contacts in test mode, so it cannot match or change an existing student record by email.
 
-| Template | Name | Notes |
+## 5. What HighLevel supports (verified against HighLevel documentation, 2026-12-11)
+
+| Capability | Finding | Source |
 |---|---|---|
-| Badge | `JOVLIS DEV TEST BADGE` | Plain test artwork; no real programme name |
-| Certificate | `JOVLIS DEV TEST CERTIFICATE` | Watermarked "TEST, NOT A JOVLIS CREDENTIAL" |
+| Issue Certificate action | Available in workflows; issued certificates appear in Memberships > Credentials > Issued Certificates | "Issue Certificates: Triggers and Actions" |
+| Certificate Issued trigger | Available | same |
+| Issue Badge action | Available; awards the badge to the contact that entered the workflow | "Automate Badge Issuance with Workflows" |
+| Badge Issued trigger | Available; fires however the badge was issued | same |
+| Duplicate badges | GHL awards each badge only once per contact; the workflow continues without a duplicate | same |
+| Duplicate certificates | No once-per-contact rule documented. JOVLIS prevents a second trigger (section 6). | — |
+| Certificate email | The recipient receives an email with a link to the certificate (manual issue). Not documented for workflow issue. | "How to manually issue certificates" |
+| Badge email | The "Community Badge Issued" email can now be disabled in email settings (HighLevel staff reply, Nov 2026, ideas board; not yet in the help docs) | ideas.gohighlevel.com |
+| Revoke certificate or badge | **Not documented.** No revoke action or API found. | — |
+| Certificate expiry | Documented: when a certificate expires, its preview becomes unavailable | "HighLevel Credentials Preview: Memberships" |
+| Webhook signing | Not supported. Custom Webhook sends static headers and merge fields only. | "Workflow Action - Custom webhook" |
 
-Supabase side: the existing dev template `dev-test-badge` (only active template) plus a new inactive-by-default `dev-test-certificate`.
+Notifications: any certificate or badge email goes only to the staff test contact, because the workflows are filtered to that contact. Before activation, disable the "Community Badge Issued" email in the sub-account email settings if it is available, and check the certificate template's email setting.
 
-## 4. Workflow: "JOVLIS — DEV — Credential Integration Test"
+## 6. JOVLIS-side safeguards (built and tested on dev)
 
-| Part | Setting |
+| Safeguard | How |
 |---|---|
-| Trigger | Contact Tag Added, tag = `jovlis-dev-credential-test` |
-| Filter | Contact id equals the test contact (second guard so no other contact can ever pass) |
-| Action 1 | Issue Badge: `JOVLIS DEV TEST BADGE` |
-| Action 2 | Issue Certificate: `JOVLIS DEV TEST CERTIFICATE` (step 2 of the test only) |
-| Action 3 | Webhook POST to dev `ghl-webhook` function, header `x-jovlis-webhook-secret`, body: contact id, template name, event `issued`, workflow run time |
-| Action 4 | Remove tag `jovlis-dev-credential-test` |
-| Communications | **None.** No email, SMS, notification or course enrolment actions. Re-entry off. |
+| Webhook authentication | `x-jovlis-webhook-secret` compared in constant time with the Vault value; a wrong secret returns 401 and is recorded |
+| Replay protection | Each issuance can be confirmed once; replays return `already_confirmed` |
+| Correlation ids | Every issuance event has a `correlation_id`, carried on the outbox row, the confirmation and the audit entries |
+| Timestamp validation | Confirmation must arrive within 120 min of JOVLIS triggering it. An optional `sent_at` is checked against 10 min of clock skew. |
+| Contact id validation | The contact must be on the allowlist (test mode) and mapped to a JOVLIS user; ids must match `^[A-Za-z0-9]{10,40}$` |
+| Template validation | The name must match an active template of the right kind for that endpoint; the trigger tag must match the template |
+| Duplicate prevention | One credential per user and template. The trigger tag is added at most once per issuance; re-queued rows are refused. |
+| Safe retries | 429/5xx: backoff (30 s doubling, max 1 h, 5 attempts). 4xx: no retry, credential marked failed. Timeout after sending: **no retry**, admin reconciliation. |
+| Admin reconciliation | Unconfirmed or unknown-outcome issuances go to `reconciliation_pending`. An admin verifies in GHL and records a note. |
+| Audit logs | Every refusal, send outcome, rejected webhook and confirmation is written to `lab.audit_logs` |
+| Leased claims | Rows are leased for 2 min, so parallel workers never send the same row |
+| Data minimisation | Webhook rows store contact id, template name and timestamps only |
 
-Second workflow (optional, confirmation): trigger **Badge Issued / Certificate Issued** filtered to the test contact, action Webhook to the same endpoint with event `issued_confirmed`. This uses GHL's own issued trigger, so the record is not marked issued merely because the tag was accepted.
+## 7. Test sequence
 
-## 5. Confirmation mechanism
+1. Synthetic dev student passes the approved simulated assessment.
+2. Supabase evaluates eligibility; the credential becomes `pending_issuance`.
+3. Issuance event and outbox row are created, with a correlation id.
+4. Worker resolves the mapped, allowlisted GHL contact.
+5. Worker adds the trigger tag (`contacts.write`); the credential stays `pending_issuance`.
+6. The GHL workflow issues the test badge or certificate.
+7. The native Issued trigger sends the confirmation webhook.
+8. Supabase validates it and sets `issued` / `confirmed_by_webhook`.
+9. The credential shows on the student dashboard.
 
-1. Supabase decides eligibility and writes an outbox row (`pending`).
-2. `ghl-worker` adds the tag. HTTP 200 moves the outbox row to `sent` and the credential to `requested`. **Not issued.**
-3. Only the signed webhook from the Issued trigger moves the credential to `issued`.
-4. Fallback: if no webhook arrives in 15 minutes, the credential shows `awaiting_confirmation` in Admin → Integrations, and an admin can confirm it manually after checking the GHL contact record.
+Negative tests: duplicate (re-queue after issue), failed issuance (deactivate the Issue action; nothing confirms; reconciliation), retries (forced 429 in the mock), unauthorised issuance (wrong secret, another contact, wrong template, a manual badge award to a non-allowlisted contact).
 
-## 6. Test sequence
+## 8. Rollback
 
-1. Upsert test contact, store mapping.
-2. Mark test lesson set complete for the synthetic dev student linked to the test contact; eligibility check passes.
-3. Outbox row created (pending).
-4. Worker adds tag; outbox `sent`; credential `requested`.
-5. Workflow issues badge.
-6. Issued webhook received and verified; credential `issued`.
-7. Tag removed by workflow; worker reads contact back to confirm.
-8. Student view shows the badge; admin view shows the audit trail.
-9. Rollback run (section 7) and residue check.
+1. Set all four workflows to Draft. Delete them only if Joy chooses.
+2. Remove any remaining test tags from the test contact.
+3. Certificates: set the test certificate's expiry to now, which makes its preview unavailable.
+4. Badges: no revoke is documented. Check in the dashboard during the test whether one exists; otherwise the badge stays on the staff test contact only.
+5. Templates `JOVLIS DEV TEST BADGE` / `JOVLIS DEV TEST CERTIFICATE`: deactivate.
+6. Private Integration: rotate and expire the token, or delete the integration.
+7. Dev: set `ghl_adapter` back to `mock`, empty the allowlist, and deactivate the two test templates.
+8. Optionally delete the test contact (Joy's choice). No production resource is deleted at any step.
 
-Negative tests:
-- **Duplicates:** run steps 3-4 twice; unique `(user_id, template_key)` and outbox idempotency key keep one credential; a second Issued webhook is ignored.
-- **Failed issuance:** disable action 1, run; no webhook arrives, credential stays `awaiting_confirmation`, nothing is marked issued.
-- **Retries:** worker run with a forced 429/5xx (mock) and one real transient failure if it happens; backoff, max attempts, then `dead`.
-- **Unauthorised issuance:** webhook without/with a wrong secret → 401 and no state change; tag added to a non-test contact by hand is blocked by the workflow filter; a student calling the issue RPC gets `forbidden`.
+## 9. Test evidence so far (dev, mock and endpoint level; no GHL call made)
 
-## 7. Rollback
-
-1. Remove `jovlis-dev-credential-test` from the test contact.
-2. Set the workflow to Draft (or delete it if Joy prefers).
-3. Revoke the test badge and certificate in GHL.
-4. Set `ghl_adapter` back to `mock` in dev settings.
-5. Mark dev test credentials `revoked`; outbox rows `cancelled`.
-6. Optionally delete the test contact (Joy's choice).
-
-No production data, student, workflow, product or community is involved at any step.
-
-## 8. Still needed before activation
-
-- Joy names the test contact and confirms the workflow above.
-- Service-role wrapper RPCs (`lab_integration_*`) migration on dev.
-- Deploy `ghl-worker` and `ghl-webhook` to dev; add `GHL_WEBHOOK_SECRET` and `WORKER_INVOKE_SECRET` secrets.
-- Verify that `GHL_PRIVATE_INTEGRATION_TOKEN` and `GHL_LOCATION_ID` are present (the worker reports presence only, never the value).
-- Joy (or Claude with Joy's go-ahead) builds the two templates and the workflow in the dashboard, since the Workflow API is not enabled.
+- `tests/ghl_safeguards_suite.sql`: 33/33 pass (rolled back after running).
+- Deployed endpoints on jovlis-dev, called from inside the database:
+  - worker health with the right secret: 200;
+  - worker with the wrong secret: 403;
+  - worker in mock mode: skipped;
+  - webhook with the wrong secret: 401;
+  - webhook for a non-allowlisted contact: rejected;
+  - webhook with an unknown kind: 400.

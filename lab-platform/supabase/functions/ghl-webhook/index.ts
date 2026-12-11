@@ -1,39 +1,41 @@
-// ghl-webhook: UNTESTED, NOT DEPLOYED.
-// GoHighLevel workflow "Webhook" actions do not sign requests (no signature support is documented),
-// so this endpoint requires a shared secret header that the JOVLIS workflow sends. Anything without
-// the correct secret is recorded as unsigned and can never issue a credential (apply_ghl_webhook
-// rejects it). Events are idempotent on (source, external_event_id).
-import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, requireEnv, safeEqual } from "../_shared/env.ts";
+// ghl-webhook (dev). Receives issuance confirmations from the two JOVLIS DEV test workflows.
+// URL: .../functions/v1/ghl-webhook?kind=badge  or  ?kind=certificate (one per workflow).
+// GHL Custom Webhook actions can send a static header but cannot sign the body, so:
+//   - authentication: x-jovlis-webhook-secret must equal GHL_WEBHOOK_SECRET (Vault), constant-time;
+//   - replay protection, correlation, contact and template validation, single use and the
+//     confirmation window are enforced in lab_integration_apply_webhook;
+//   - optional "sent_at" in the body is checked against clock skew.
+// Every request, accepted or rejected, is recorded and audited. Only a small allowlisted subset of
+// the body is stored (no names, emails or other contact fields).
+import { json, safeEqual, serviceClient, vaultSecret } from "../_shared/env.ts";
 
-const ALLOWED_TYPES = new Set(["credential.issued", "credential.revoked", "community.access_granted", "community.access_revoked"]);
+const KINDS = new Set(["badge", "certificate"]);
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+  const kind = new URL(req.url).searchParams.get("kind") ?? "";
+  if (!KINDS.has(kind)) return json({ error: "bad_request" }, 400);
   const raw = await req.text();
-  if (raw.length > 32_000) return json({ error: "too_large" }, 413);
+  if (raw.length > 16_000) return json({ error: "too_large" }, 413);
 
   let body: Record<string, unknown>;
   try { body = JSON.parse(raw); } catch { return json({ error: "bad_request" }, 400); }
-  const eventId = String(body.event_id ?? "");
-  const type = String(body.type ?? "");
-  if (!eventId || !ALLOWED_TYPES.has(type)) return json({ error: "bad_request" }, 400);
 
-  const secret = requireEnv("GHL_WEBHOOK_SECRET");
-  const signed = safeEqual(req.headers.get("x-jovlis-webhook-secret") ?? "", secret);
+  const admin = serviceClient();
+  let secret: string;
+  try { secret = await vaultSecret(admin, "GHL_WEBHOOK_SECRET"); } catch { return json({ error: "unavailable" }, 503); }
+  const authentic = safeEqual(req.headers.get("x-jovlis-webhook-secret") ?? "", secret);
 
-  const admin = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"));
+  const str = (v: unknown, max = 300) => (typeof v === "string" ? v.slice(0, max) : null);
   const payload = {
-    contact_id: body.contact_id ?? null,
-    template_key: body.template_key ?? null,
-    group_key: body.group_key ?? null,
-    external_ref: body.external_ref ?? null,
+    contact_id: str(body.contact_id, 60),
+    template_name: str(body.template_name, 120),
+    sent_at: str(body.sent_at, 40),
+    external_ref: str(body.external_ref, 200),
+    credential_url: str(body.credential_url, 500),
   };
-  // lab_integration_apply_webhook: thin wrapper over lab_private.apply_ghl_webhook, granted to
-  // service_role only (lab_private is not exposed to the Data API). Not yet in a migration.
-  const { data, error } = await admin.rpc("lab_integration_apply_webhook", {
-    p_source: "ghl", p_event_id: eventId, p_type: type, p_payload: payload, p_signature_valid: signed,
-  });
+  const { data, error } = await admin.rpc("lab_integration_apply_webhook", { p_kind: kind, p_secret_ok: authentic, p_payload: payload });
   if (error) return json({ error: "record_failed" }, 500);
-  return json({ received: true, result: data?.result ?? null }, signed ? 200 : 401);
+  if (!authentic) return json({ received: true, result: "rejected" }, 401);
+  return json({ received: true, result: data?.result ?? null, reason: data?.reason ?? null });
 });

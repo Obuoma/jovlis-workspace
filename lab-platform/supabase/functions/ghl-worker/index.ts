@@ -1,67 +1,95 @@
-// ghl-worker: UNTESTED, NOT DEPLOYED, INACTIVE.
-// Delivers outbox rows to the official GoHighLevel API. Refuses to run unless the database setting
-// ghl_adapter = 'live' AND a Private Integration Token is configured; today ghl_adapter = 'mock'.
-// Only operations that exist in the GHL API are used: contact upsert and tag add/remove. Credential
-// issuance itself happens inside a GHL workflow ("Issue Certificate" / "Issue Badge" actions) that the
-// tag triggers, because GHL exposes no certificate or badge API. A 2xx response here means "request
-// accepted", never "credential issued": issued status comes only from the confirmation webhook.
-import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, requireEnv } from "../_shared/env.ts";
+// ghl-worker (dev). Delivers claimed outbox rows to the official GoHighLevel API.
+// - Invoked with "authorization: Bearer <WORKER_INVOKE_SECRET>" (secret generated in Vault).
+// - Does nothing unless ghl_adapter = 'live'. In test mode the database only hands out rows for the
+//   allowlisted test contact and test-fixture templates, and refuses contact upserts.
+// - Credential issuance = add the template's trigger tag; a GHL workflow does the issuing. A 2xx means
+//   "accepted", never "issued": issued comes only from a matching confirmation webhook.
+// - A timeout or network error after sending is reported as outcome "unknown" and is NOT retried, so a
+//   repeated run can never add the trigger tag twice. An admin reconciles it.
+// - GET ?action=health reports which secrets are present (true/false only, never values).
+import { hasEnv, json, requireEnv, safeEqual, serviceClient, vaultSecret } from "../_shared/env.ts";
 
-type OutboxRow = { id: number; topic: string; user_id: string; payload: Record<string, unknown>; ghl_contact_id: string | null };
+type Row = { id: number; topic: string; user_id: string; payload: Record<string, unknown>; ghl_contact_id: string | null; correlation_id: string | null };
+type Outcome = "ok" | "retryable" | "fatal" | "unknown";
 
-async function ghl(path: string, method: string, body?: unknown) {
-  const base = Deno.env.get("GHL_API_BASE_URL") ?? "https://services.leadconnectorhq.com";
-  const res = await fetch(base + path, {
-    method,
-    headers: {
-      authorization: `Bearer ${requireEnv("GHL_PRIVATE_INTEGRATION_TOKEN")}`,
-      version: "2021-07-28",
-      "content-type": "application/json",
-      accept: "application/json",
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await res.text();
-  return { ok: res.ok, status: res.status, body: text.slice(0, 2000) };
+const CONTACT_ID = /^[A-Za-z0-9]{10,40}$/;
+
+async function ghl(path: string, method: string, body: unknown): Promise<{ outcome: Outcome; status: number; note: string }> {
+  const base = "https://services.leadconnectorhq.com";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 15_000);
+  try {
+    const res = await fetch(base + path, {
+      method,
+      signal: ctrl.signal,
+      headers: {
+        authorization: `Bearer ${requireEnv("GHL_PRIVATE_INTEGRATION_TOKEN")}`,
+        version: "2021-07-28",
+        "content-type": "application/json",
+        accept: "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    await res.body?.cancel();
+    if (res.ok) return { outcome: "ok", status: res.status, note: "accepted" };
+    if (res.status === 429 || res.status >= 500) return { outcome: "retryable", status: res.status, note: `http ${res.status}` };
+    return { outcome: "fatal", status: res.status, note: `http ${res.status}` };
+  } catch (_e) {
+    return { outcome: "unknown", status: 0, note: "timeout_or_network_error" };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
-async function deliver(row: OutboxRow, locationId: string) {
-  const p = row.payload;
+async function deliver(row: Row) {
+  const contact = row.ghl_contact_id ?? "";
+  if (!CONTACT_ID.test(contact)) return { outcome: "fatal" as Outcome, status: 0, note: "invalid_contact_id" };
+  const tag = String(row.payload.ghl_trigger_tag ?? "");
+  if (!/^jovlis-[a-z0-9-]{3,60}$/.test(tag)) return { outcome: "fatal" as Outcome, status: 0, note: "invalid_tag" };
   switch (row.topic) {
-    case "ghl.contact.upsert":
-      // Name, email and programme tags only. No password, score or lesson data.
-      return ghl("/contacts/upsert", "POST", {
-        locationId, email: p.email, firstName: p.first_name, lastName: p.last_name, tags: p.tags,
-      });
     case "ghl.credential.issue":
     case "ghl.community.grant":
-      return ghl(`/contacts/${row.ghl_contact_id}/tags`, "POST", { tags: [p.ghl_trigger_tag] });
-    case "ghl.credential.revoke":
+      // add-tags only appends; it never replaces the contact's other tags or fields.
+      return ghl(`/contacts/${contact}/tags`, "POST", { tags: [tag] });
     case "ghl.community.revoke":
-      return ghl(`/contacts/${row.ghl_contact_id}/tags`, "DELETE", { tags: [p.ghl_trigger_tag] });
+      return ghl(`/contacts/${contact}/tags`, "DELETE", { tags: [tag] });
     default:
-      return { ok: false, status: 0, body: `unknown topic ${row.topic}` };
+      return { outcome: "fatal" as Outcome, status: 0, note: `unsupported_topic` };
   }
 }
 
 Deno.serve(async (req) => {
-  if (req.headers.get("authorization") !== `Bearer ${requireEnv("WORKER_INVOKE_SECRET")}`) return json({ error: "forbidden" }, 403);
-  const admin = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"));
+  const admin = serviceClient();
+  let invokeSecret: string;
+  try { invokeSecret = await vaultSecret(admin, "WORKER_INVOKE_SECRET"); } catch { return json({ error: "unavailable" }, 503); }
+  const auth = req.headers.get("authorization") ?? "";
+  if (!safeEqual(auth, `Bearer ${invokeSecret}`)) return json({ error: "forbidden" }, 403);
+
+  const url = new URL(req.url);
+  if (url.searchParams.get("action") === "health") {
+    const { data: db } = await admin.rpc("lab_integration_health");
+    return json({
+      env_present: {
+        GHL_PRIVATE_INTEGRATION_TOKEN: hasEnv("GHL_PRIVATE_INTEGRATION_TOKEN"),
+        GHL_LOCATION_ID: hasEnv("GHL_LOCATION_ID"),
+      },
+      database: db,
+    });
+  }
 
   const { data: mode } = await admin.rpc("lab_integration_adapter_mode");
   if (mode !== "live") return json({ skipped: true, reason: "adapter_not_live" });
+  if (!hasEnv("GHL_PRIVATE_INTEGRATION_TOKEN") || !hasEnv("GHL_LOCATION_ID")) return json({ skipped: true, reason: "ghl_secrets_missing" });
 
-  const locationId = requireEnv("GHL_LOCATION_ID");
-  const { data: rows, error } = await admin.rpc("lab_integration_claim_outbox", { p_limit: 20 });
+  const { data: rows, error } = await admin.rpc("lab_integration_claim_outbox", { p_limit: 10 });
   if (error) return json({ error: "claim_failed" }, 500);
 
   const results = [];
-  for (const row of (rows ?? []) as OutboxRow[]) {
-    const r = await deliver(row, locationId);
-    await admin.rpc("lab_integration_complete_outbox", { p_id: row.id, p_ok: r.ok, p_status: r.status, p_response: r.body });
-    results.push({ id: row.id, ok: r.ok, status: r.status });
-    if (r.status === 429) break; // respect GHL burst limit (100 requests / 10 s); retry on next run
+  for (const row of (rows ?? []) as Row[]) {
+    const r = await deliver(row);
+    await admin.rpc("lab_integration_complete_outbox", { p_id: row.id, p_outcome: r.outcome, p_status: r.status, p_response: r.note });
+    results.push({ id: row.id, correlation_id: row.correlation_id, outcome: r.outcome, status: r.status });
+    if (r.status === 429) break; // GHL burst limit: 100 requests / 10 s per location
   }
   return json({ processed: results.length, results });
 });
