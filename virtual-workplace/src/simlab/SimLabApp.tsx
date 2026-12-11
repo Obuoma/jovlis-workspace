@@ -11,7 +11,6 @@ import {
   PanelRightOpen, Play, RotateCcw, Search, Settings, ShieldCheck, Sparkles, Sun, Trophy, UserRound, X, Award, Compass,
 } from 'lucide-react';
 import { useLab } from '../lab/LabContext';
-import { MockLabApi } from '../lab/mockApi';
 import type { Dashboard, PracticeMode } from '../lab/api';
 import { levelName, LEVEL_NAMES } from '../lab/curriculum';
 import { usePreferences } from '../design-system/theme';
@@ -72,27 +71,36 @@ export function SimLabApp() {
   const [assistant, setAssistant] = useState(() => localStorage.getItem('jovlis.labAssistant') === 'open');
   const [tabs, setTabs] = useState<string[]>([]);
 
-  // Administrator status comes from the API, never from this page.
-  useEffect(() => { setIsAdmin(api instanceof MockLabApi && api.profile.role === 'admin'); }, [api]);
+  // Administrator status comes from the server (or the offline mock), never from this page.
+  useEffect(() => { let live = true; api.previewStatus().then((r) => { if (live) setIsAdmin(r.ok && r.is_admin); }); return () => { live = false; }; }, [api]);
 
-  // Apply the preview to the API: it is the API, not this page, that unlocks or refuses.
+  // Apply the preview through the API: it is the server, not this page, that unlocks or refuses.
   useEffect(() => {
     localStorage.setItem(KEY, JSON.stringify(preview));
-    if (api instanceof MockLabApi && isAdmin) {
-      api.setAdminPreview(preview.mode === 'admin');
-      api.setPreviewPackage(preview.mode === 'student' ? preview.plan : null, preview.programmes);
-    }
-    setRev((n) => n + 1);
+    let live = true;
+    const apply = isAdmin
+      ? api.setPreview(preview.mode, preview.mode === 'student' ? preview.plan : null, preview.mode === 'student' ? preview.programmes : [])
+      : Promise.resolve(null);
+    apply.then(() => { if (live) setRev((n) => n + 1); });
+    return () => { live = false; };
   }, [api, isAdmin, preview]);
   useEffect(() => { let live = true; api.dashboard().then((d) => { if (live && d.ok) setDash(d); }); return () => { live = false; }; }, [api, rev, route]);
   useEffect(() => { localStorage.setItem('jovlis.labSide', side ? 'open' : 'closed'); }, [side]);
   useEffect(() => { localStorage.setItem('jovlis.labAssistant', assistant ? 'open' : 'closed'); }, [assistant]);
 
   const setPreview = (patch: Partial<LabPreview>) => setPreviewState((p) => ({ ...p, ...patch }));
-  const code = preview.programme;
+  // A student never gets preview powers: their view is built from their own subscription as the server reports it.
+  const own: LabPreview = {
+    mode: 'student', programme: preview.programme, level: preview.level,
+    plan: ((dash?.subscription?.plan ?? 'starter') in PLANS ? dash?.subscription?.plan ?? 'starter' : 'starter') as PlanCode,
+    programmes: (dash?.entitlements.map((e) => e.programme) ?? []).filter((c): c is ProgrammeCode => CODES.includes(c as ProgrammeCode)),
+  };
+  if (!isAdmin) own.plan = own.programmes.length >= 5 ? 'mastery' : own.plan;
+  const view = isAdmin ? preview : own;
+  const code = view.programme;
   const ws = WORKSPACES[code];
-  const acc = access(preview, code);
-  const level = preview.mode === 'admin' ? preview.level : Math.min(preview.level, Math.max(acc.maxLevel, 1));
+  const acc = access(view, code);
+  const level = view.mode === 'admin' ? view.level : isAdmin ? Math.min(view.level, Math.max(acc.maxLevel, 1)) : Math.max(acc.maxLevel, 1);
 
   // Applications open in tabs and stay mounted, so switching never loses work.
   const appRoute = r.startsWith('/practice/') ? r : null;
@@ -101,12 +109,12 @@ export function SimLabApp() {
 
   let title = 'Workspace overview';
   let page: ReactNode = null;
-  if (r === '/' ) page = <Overview preview={preview} level={level} dash={dash} go={go} />;
-  else if (r === '/apps') { title = 'My applications'; page = <AppsPage preview={preview} level={level} go={go} />; }
+  if (r === '/' ) page = <Overview preview={view} level={level} dash={dash} go={go} isAdmin={isAdmin} />;
+  else if (r === '/apps') { title = 'My applications'; page = <AppsPage preview={view} level={level} go={go} />; }
   else if (r.startsWith('/mode/')) {
     const m = r.slice(6) as PracticeMode;
     title = MODE_COPY[m]?.[0] ?? 'Practice';
-    page = <ModePage mode={m} preview={preview} level={level} go={go} />;
+    page = <ModePage mode={m} preview={view} level={level} go={go} />;
   } else if (r === '/performance') { title = 'Performance'; page = <Performance dash={dash} />; }
   else if (r === '/competencies') { title = 'Competencies'; page = <Competencies dash={dash} />; }
   else if (r === '/status') { title = 'Implementation status'; page = <StatusMatrix />; }
@@ -115,7 +123,7 @@ export function SimLabApp() {
   return (
     <div className="flex h-full flex-col overflow-hidden bg-bg text-text" style={{ ['--ws' as string]: ws.accent }}>
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
-      <TopNav preview={preview} level={level} dash={dash} onProgramme={(c) => setPreview({ programme: c })} assistant={assistant} onAssistant={() => setAssistant((v) => !v)} />
+      <TopNav preview={view} level={level} dash={dash} onProgramme={(c) => setPreview({ programme: c })} assistant={assistant} onAssistant={() => setAssistant((v) => !v)} />
       {isAdmin && <PreviewBar preview={preview} setPreview={setPreview} />}
       <div className="flex min-h-0 flex-1">
         <LabSidebar open={side} onToggle={() => setSide((v) => !v)} route={appRoute ? '/apps' : r} go={go} />
@@ -137,12 +145,12 @@ export function SimLabApp() {
             {page}
             {tabs.map((t) => (
               <div key={t} hidden={t !== r}>
-                <AppFrame route={t} preview={preview} go={go} />
+                <AppFrame route={t} preview={view} go={go} />
               </div>
             ))}
           </main>
         </div>
-        {assistant && <Assistant preview={preview} level={level} route={r} onClose={() => setAssistant(false)} />}
+        {assistant && <Assistant preview={view} level={level} route={r} onClose={() => setAssistant(false)} />}
       </div>
     </div>
   );
@@ -345,7 +353,7 @@ function AppFrame({ route, preview, go }: { route: string; preview: LabPreview; 
 }
 
 // ------------------------------------------------------------------ overview
-function Overview({ preview, level, dash, go }: { preview: LabPreview; level: number; dash: Dashboard | null; go: (to: string) => void }) {
+function Overview({ preview, level, dash, go, isAdmin }: { preview: LabPreview; level: number; dash: Dashboard | null; go: (to: string) => void; isAdmin: boolean }) {
   const code = preview.programme;
   const p = progOf(code);
   const ws = WORKSPACES[code];
@@ -371,7 +379,7 @@ function Overview({ preview, level, dash, go }: { preview: LabPreview; level: nu
       </section>
 
       {acc.maxLevel === 0 && (
-        <Card><div className="flex items-start gap-3"><Lock size={18} aria-hidden className="mt-0.5 text-text-2" /><div><div className="font-semibold">This workspace is not in the package you are previewing</div><p className="mt-1 text-[13.5px] text-text-2">{acc.why} A student on this package would see this message and an upgrade option.</p></div></div></Card>
+        <Card><div className="flex items-start gap-3"><Lock size={18} aria-hidden className="mt-0.5 text-text-2" /><div><div className="font-semibold">{isAdmin ? 'This workspace is not in the package you are previewing' : 'This workspace is not included in your plan'}</div><p className="mt-1 text-[13.5px] text-text-2">{acc.why}{isAdmin ? ' A student on this package sees this message.' : ' You can change your programmes or upgrade from your account settings in the Student Portal.'}</p></div></div></Card>
       )}
 
       <section aria-labelledby="ov-apps">

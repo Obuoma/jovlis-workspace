@@ -111,12 +111,18 @@ export interface LectureOpen {
 /** One slide as an in-memory image (object URL). Revoke it with URL.revokeObjectURL when no longer shown. */
 export type SlideResult = { ok: true; url: string } | { ok: false; error: LabError };
 
+/** Administrator preview state (lab_admin_preview_status). Students always get is_admin false. */
+export type PreviewMode = 'admin' | 'student' | 'off';
+export interface PreviewStatus { is_admin: boolean; preview: { mode: 'admin' | 'student'; plan: string | null; programmes: string[]; expires_at: string } | null }
+
 export interface LabApi {
   readonly kind: 'mock' | 'supabase';
   dashboard(): Promise<Result<Dashboard>>;
   lesson(id: string): Promise<Result<Lesson>>;
   myLessons(): Promise<Result<{ lessons: LessonSummary[] }>>;
   curriculum(programme: string): Promise<Result<Curriculum>>;
+  previewStatus(): Promise<Result<PreviewStatus>>;
+  setPreview(mode: PreviewMode, plan?: string | null, programmes?: string[]): Promise<Result<PreviewStatus>>;
   completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>>;
   featureDecisions(features: string[]): Promise<Record<string, Decision>>;
   startPractice(exercise: string, mode: PracticeMode): Promise<Result<Session>>;

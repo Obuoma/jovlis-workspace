@@ -82,6 +82,16 @@ describe('Simulation Lab app', () => {
     expect(screen.queryByRole('region', { name: 'Administrator preview controls' })).toBeNull();
   });
 
+  it('a student sees their own package even if preview settings were left in the browser', async () => {
+    localStorage.setItem('jovlis.labPreview', JSON.stringify({ mode: 'admin', plan: 'mastery', programmes: ['AI'], programme: 'AI', level: 5 }));
+    const api = student();
+    wrap(api);
+    expect(await screen.findByText(/not included in your plan/)).toBeTruthy();
+    expect(await screen.findByText('Starter')).toBeTruthy();
+    expect(screen.queryByText('All packages')).toBeNull();
+    expect(api.previewing).toBe(false);
+  });
+
   it('switches programme workspaces', async () => {
     wrap(admin());
     fireEvent.change(await screen.findByLabelText('Programme'), { target: { value: 'AI' } });

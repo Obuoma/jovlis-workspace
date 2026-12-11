@@ -16,7 +16,11 @@ A level switcher sets which level of the workspace is shown. Practice modes (Gui
 Access is decided by the lab API, not by the page:
 
 - Offline preview: `MockLabApi.setAdminPreview()` and `setPreviewPackage()` refuse anyone whose role is not `admin`. `authorize()` returns `unlocked_by: 'admin_preview'` only while the override is on.
-- Development database: the same rule moves into `lab_private.authorize` through an administrator-only preview setting (in progress; see IMPLEMENTATION_STATUS.md). Students cannot set it, and it never changes a real subscription, enrolment or lesson record. Each change is written to the audit log.
+- Development database (migration `20261211240000_admin_preview.sql`, rollback in `rollback/`): table `lab.admin_preview` (no API access), helper `lab_private.preview()`, RPCs `lab_admin_set_preview(mode, plan, programmes)` and `lab_admin_preview_status()`.
+  - Only role `admin` can set it; refusals are audited. A preview lasts 12 hours, and losing the admin role ends it at once.
+  - `admin` mode: `lab_private.entitlements` returns all five programmes at Level 5 and `lab_private.authorize` allows any registered, published feature with `unlocked_by = 'admin_preview'`. Workspace membership is still enforced.
+  - `student` mode: entitlements are replaced by the previewed package (allowance enforced); all normal lesson, level and competency rules apply.
+  - It never creates subscriptions, enrolments or lesson progress, and never changes another user's access.
 
 ## What it does not do
 
@@ -25,5 +29,8 @@ Access is decided by the lab API, not by the page:
 - It is not available in production. Production needs Joy's approval.
 
 ## Tests
+
+`lab-platform/supabase/tests/admin_preview_suite.sql`: 29/29 on jovlis-dev (11 Dec 2026). `lab_suite.sql` still 51/51 after the change.
+
 
 `virtual-workplace/src/__tests__/simlab.test.tsx`: a student cannot switch it on; an administrator opens the CRM without lessons; package preview applies plan rules and can be turned off; the bar never renders for a student.

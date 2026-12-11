@@ -3,7 +3,7 @@
  * Configure with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (publishable key only;
  * never a service-role key). Authentication reuses the portal's existing Supabase Auth users.
  */
-import type { Communities, Contact, Credential, Dashboard, Decision, IntegrationOverview, LabApi, Curriculum, LectureOpen, Lesson, LessonSummary, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
+import type { Communities, Contact, Credential, Dashboard, Decision, IntegrationOverview, LabApi, Curriculum, LectureOpen, Lesson, LessonSummary, PracticeMode, Result, Session, SlideResult, Stage, Submission, PreviewMode, PreviewStatus } from './api';
 
 export class SupabaseLabApi implements LabApi {
   readonly kind = 'supabase' as const;
@@ -31,6 +31,8 @@ export class SupabaseLabApi implements LabApi {
   dashboard() { return this.rpc<Result<Dashboard>>('lab_dashboard'); }
   lesson(id: string) { return this.rpc<Result<Lesson>>('lab_lesson', { p_lesson_id: id }); }
   curriculum(programme: string) { return this.rpc<Result<Curriculum>>('lab_curriculum', { p_programme: programme }); }
+  previewStatus() { return this.rpc<Result<PreviewStatus>>('lab_admin_preview_status'); }
+  setPreview(mode: PreviewMode, plan: string | null = null, programmes: string[] = []) { return this.rpc<Result<PreviewStatus>>('lab_admin_set_preview', { p_mode: mode, p_plan: plan, p_programmes: programmes }); }
   myLessons() { return this.rpc<Result<{ lessons: LessonSummary[] }>>('lab_my_lessons'); }
   completeLesson(id: string) { return this.rpc<Result<{ lesson_id: string; completed: true }>>('lab_complete_lesson', { p_lesson_id: id }); }
   featureDecisions(features: string[]) { return this.rpc<Record<string, Decision>>('lab_feature_decisions', { p_features: features }); }

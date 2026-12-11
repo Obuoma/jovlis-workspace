@@ -96,7 +96,7 @@ Abbreviations: Des = design completed, FE = frontend implemented, Mock = mock fu
 | Part | State |
 |---|---|
 | Standalone Simulation Lab page, top bar, collapsible sidebar, application tabs, light and dark | Frontend implemented, tests passed |
-| Administrator Preview Mode and package preview | Mock implemented and tested; server-side override on the development database in progress |
+| Administrator Preview Mode and package preview | Backend connected on the development database, tests passed (29 database checks, 7 interface tests) |
 | Workplace assistant panel | Frontend only. No AI service connected |
 | Launch from the portal in a new tab | Frontend implemented. Shared sign-in across both pages needs the same hosting domain (Phase 1) |
 

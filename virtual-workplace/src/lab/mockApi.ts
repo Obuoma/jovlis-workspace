@@ -4,7 +4,7 @@
  * PLACEHOLDER fixture. Lesson titles here are deliberately generic: real titles come only from
  * the curriculum in the database, never from this public repository.
  */
-import type { Check, Communities, CommunityGroup, Contact, Curriculum, CurriculumLesson, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, LessonSummary, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
+import type { PreviewMode, PreviewStatus, Check, Communities, CommunityGroup, Contact, Curriculum, CurriculumLesson, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, LessonSummary, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
 import { PLANS, type PlanCode, type ProgrammeCode } from '../prototype/registry';
 import { CURRICULUM, curriculumLesson, levelName, programmeLessons } from './curriculum';
 
@@ -95,6 +95,25 @@ export class MockLabApi implements LabApi {
     this.previewAs = plan ? { plan, programmes: programmes.slice(0, PLANS[plan].programmes) } : null;
     this.audit.push({ action: 'preview_package', target: plan ?? 'own', detail: programmes });
     return { ok: true, plan };
+  }
+
+  async previewStatus(): Promise<Result<PreviewStatus>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    const isAdmin = this.profile.role === 'admin';
+    const preview = !isAdmin ? null : this.previewing ? { mode: 'admin' as const, plan: null, programmes: [], expires_at: '' }
+      : this.previewAs ? { mode: 'student' as const, plan: this.previewAs.plan, programmes: this.previewAs.programmes, expires_at: '' } : null;
+    return { ok: true, is_admin: isAdmin, preview };
+  }
+  async setPreview(mode: PreviewMode, plan: string | null = null, programmes: string[] = []): Promise<Result<PreviewStatus>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    if (this.profile.role !== 'admin') {
+      this.audit.push({ action: 'admin_preview', target: mode, detail: { allowed: false } });
+      return fail('forbidden', 'Administrator preview is only available to JOVLIS administrators.');
+    }
+    if (mode === 'student' && !(plan && plan in PLANS)) return fail('invalid_plan', 'Choose one of the current packages.');
+    this.setAdminPreview(mode === 'admin');
+    this.setPreviewPackage(mode === 'student' ? (plan as PlanCode) : null, programmes);
+    return this.previewStatus();
   }
 
   private maxLevel(programme: string) {
