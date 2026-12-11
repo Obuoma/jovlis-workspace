@@ -6,6 +6,9 @@ import { Dashboard } from './prototype/pages/Dashboard';
 import { LabHome } from './prototype/pages/LabHome';
 import { LessonView } from './prototype/pages/LessonView';
 import { LectureViewer } from './prototype/pages/LectureViewer';
+import { LectureMaterials } from './prototype/pages/LectureMaterials';
+import { useEffect } from 'react';
+import { usePreferences } from './design-system/theme';
 import { CrmPractice } from './prototype/pages/CrmPractice';
 import { Catalogue } from './prototype/pages/Catalogue';
 import { DesignGallery } from './prototype/pages/DesignGallery';
@@ -19,12 +22,23 @@ const LABELS = Object.fromEntries(NAV.flatMap((g) => g.items.map((i) => [i.to, i
 export function App() {
   const [route, go] = useHashRoute();
   const api = useLab();
+  const { prefs, setPref } = usePreferences();
+  // Lessons and lectures live in the Learning area; old /lab/lesson and /lab/lecture links still resolve.
+  const lm = /^\/(?:lectures|lab\/lesson|lab\/lecture)\/([^/]+)(\/view)?$/.exec(route);
+  const lessonParam = lm ? decodeURIComponent(lm[1]) : null;
+  const lecture = lessonParam && (lm![2] || route.startsWith('/lab/lecture/')) ? lessonParam : null;
+  const lesson = lessonParam && !lecture ? lessonParam : null;
+  // Learning pages switch the top bar to Learning mode; Simulation Lab and workplace pages to Working mode.
+  const section = NAV.find((g) => g.items.some((i) => route === i.to || route.startsWith(i.to + '/')))?.section;
+  const wantMode = section === 'Workplace' ? 'working' : section === 'Learning' ? 'learning' : null;
+  useEffect(() => { if (wantMode && prefs.mode !== wantMode) setPref('mode', wantMode); }, [wantMode]); // eslint-disable-line react-hooks/exhaustive-deps
   let title = LABELS[route] ?? 'JOVLIS';
   let page;
   if (route === '/dashboard') page = <Dashboard go={go} />;
   else if (route === '/lab') page = <LabHome go={go} />;
-  else if (route.startsWith('/lab/lesson/')) { title = 'Lesson'; page = <LessonView id={decodeURIComponent(route.slice(12))} go={go} />; }
-  else if (route.startsWith('/lab/lecture/')) { title = 'Lecture'; page = <LectureViewer lessonId={decodeURIComponent(route.slice(13))} go={go} />; }
+  else if (route === '/lectures') page = <LectureMaterials go={go} />;
+  else if (lecture) { title = 'Lecture'; page = <LectureViewer lessonId={lecture} go={go} />; }
+  else if (lesson) { title = 'Lesson'; page = <LessonView id={lesson} go={go} />; }
   else if (route.startsWith('/lab/practice/')) { title = 'CRM practice'; page = <CrmPractice exercise={decodeURIComponent(route.slice(14))} go={go} />; }
   else if (route === '/catalogue') page = <Catalogue />;
   else if (route === '/certificates') page = <Achievements />;

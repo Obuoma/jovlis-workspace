@@ -56,7 +56,7 @@ export function LockNotice({ decision, go }: { decision: Extract<Decision, { all
         <div className="text-text-2">{decision.message}</div>
         {decision.upgrade_plan && <div className="mt-1 text-text-2">Included from the {decision.upgrade_plan} plan.</div>}
       </div>
-      {req && go && <Button size="sm" onClick={() => go(`/lab/lesson/${req.id}`)}>Open lesson</Button>}
+      {req && go && <Button size="sm" onClick={() => go(`/lectures/${req.id}`)}>Open lesson</Button>}
     </div>
   );
 }

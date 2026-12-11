@@ -56,6 +56,11 @@ export interface Lesson {
   prerequisites: { id: string; title: string; completed: boolean }[];
   exercises: { key: string; title: string }[];
 }
+/** One row of the student's Lecture Materials list (Learning area). No file locations. */
+export interface LessonSummary {
+  lesson_id: string; title: string; programme: string; level: number; module: number; position: number;
+  completed: boolean; entitled: boolean; lecture_published: boolean; has_practice: boolean;
+}
 export interface Session { session_id: string; workspace_id: string; exercise: string; title: string; mode: PracticeMode; instructions: { brief: string; steps: string[]; safety: string } }
 export interface Submission { passed: boolean; checks: Check[]; competency: { key: string; name: string; provisional: boolean; newly_achieved: boolean } | null; mode: PracticeMode; note: string | null; session_id: string }
 
@@ -99,6 +104,7 @@ export interface LabApi {
   readonly kind: 'mock' | 'supabase';
   dashboard(): Promise<Result<Dashboard>>;
   lesson(id: string): Promise<Result<Lesson>>;
+  myLessons(): Promise<Result<{ lessons: LessonSummary[] }>>;
   completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>>;
   featureDecisions(features: string[]): Promise<Record<string, Decision>>;
   startPractice(exercise: string, mode: PracticeMode): Promise<Result<Session>>;

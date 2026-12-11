@@ -13,7 +13,7 @@ export function LabHome({ go }: { go: (to: string) => void }) {
     <div className="mx-auto max-w-4xl space-y-4">
       <Card>
         <p className="text-[13px] text-text-2">
-          The Simulation Lab is a safe practice workplace. Every record is fictional, nothing is sent to real people, and an exercise opens only after you complete the lesson that teaches it.
+          The Simulation Lab is your practice workplace. Lessons and lectures are in Lecture Materials; each exercise here opens once you complete the lesson that teaches it. Every record is fictional and nothing is sent to real people.
         </p>
       </Card>
       {s.state === 'loading' && <Card><Skeleton /></Card>}
@@ -34,7 +34,7 @@ export function LabHome({ go }: { go: (to: string) => void }) {
                     {e.decision.allowed ? (
                       <><Badge tone="success">Unlocked</Badge><Button variant="primary" onClick={() => go(`/lab/practice/${e.key}`)}>Start practice</Button></>
                     ) : <Badge>Locked</Badge>}
-                    <Button variant="ghost" onClick={() => go(`/lab/lesson/${e.lesson_id}`)}>View lesson</Button>
+                    <Button variant="ghost" onClick={() => go(`/lectures/${e.lesson_id}`)}>View lesson</Button>
                   </div>
                   {!e.decision.allowed && <div className="mt-3"><LockNotice decision={e.decision} go={go} /></div>}
                 </Card>

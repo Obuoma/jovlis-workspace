@@ -113,8 +113,8 @@ export function Logo({ compact }: { compact?: boolean }) {
       </span>
       {!compact && (
         <div className="leading-tight">
-          <div className="text-[12.5px] font-semibold text-text-1">Virtual Workplace</div>
-          <div className="text-[10.5px] text-text-2">Simulation Lab</div>
+          <div className="text-[12.5px] font-semibold text-text-1">JOVLIS</div>
+          <div className="text-[10.5px] text-text-2">Student Portal</div>
         </div>
       )}
     </div>

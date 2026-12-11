@@ -4,7 +4,7 @@
  * PLACEHOLDER fixture. Lesson titles here are deliberately generic: real titles come only from
  * the curriculum in the database, never from this public repository.
  */
-import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
+import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, LessonSummary, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
 import { PLANS, type PlanCode } from '../prototype/registry';
 
 interface FixtureLesson { id: string; title: string; programme: string; level: number; module: number; position: number; app: string; features: string[]; requires?: string }
@@ -130,6 +130,16 @@ export class MockLabApi implements LabApi {
       prerequisites: pre ? [{ id: pre.id, title: pre.title, completed: this.completed.has(pre.id) }] : [],
       exercises: id === EXERCISE.lesson ? [{ key: EXERCISE.key, title: EXERCISE.title }] : [],
     };
+  }
+
+  async myLessons(): Promise<Result<{ lessons: LessonSummary[] }>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    const lessons = FIXTURE.filter((l) => this.maxLevel(l.programme) > 0).map((l) => ({
+      lesson_id: l.id, title: l.title, programme: l.programme, level: l.level, module: l.module, position: l.position,
+      completed: this.completed.has(l.id), entitled: l.level <= this.maxLevel(l.programme),
+      lecture_published: true, has_practice: l.id === EXERCISE.lesson,
+    }));
+    return { ok: true, lessons };
   }
 
   async completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>> {

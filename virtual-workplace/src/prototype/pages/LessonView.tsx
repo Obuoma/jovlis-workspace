@@ -42,7 +42,7 @@ export function LessonView({ id, go }: { id: string; go: (to: string) => void })
               {l.prerequisites.map((p) => (
                 <li key={p.id} className="flex items-center gap-2">
                   {p.completed ? <CheckCircle2 size={14} className="text-success" aria-label="Completed" /> : <Circle size={14} className="text-text-2" aria-label="Not completed" />}
-                  <a href={`#/lab/lesson/${p.id}`} onClick={(e) => { e.preventDefault(); go(`/lab/lesson/${p.id}`); }} className="underline-offset-2 hover:underline">{p.title}</a>
+                  <a href={`#/lectures/${p.id}`} onClick={(e) => { e.preventDefault(); go(`/lectures/${p.id}`); }} className="underline-offset-2 hover:underline">{p.title}</a>
                 </li>
               ))}
             </ul>
@@ -50,20 +50,20 @@ export function LessonView({ id, go }: { id: string; go: (to: string) => void })
         )}
         {err && <div className="mt-3"><ErrorNotice error={err} /></div>}
         <div className="mt-4 flex flex-wrap gap-2">
-          {l.entitled && <Button icon={Presentation} onClick={() => go(`/lab/lecture/${l.lesson_id}`)}>View lecture</Button>}
-          {!l.completed && <Button variant="primary" onClick={complete} disabled={busy || !l.entitled || !!blocked}>{busy ? 'Saving…' : 'Mark lesson complete'}</Button>}
+          {l.entitled && <Button variant="primary" icon={Presentation} onClick={() => go(`/lectures/${l.lesson_id}/view`)}>View lecture</Button>}
+          {!l.completed && <Button onClick={complete} disabled={busy || !l.entitled || !!blocked}>{busy ? 'Saving…' : 'Mark lesson complete'}</Button>}
           {!l.entitled && <span className="self-center text-[12px] text-text-2">Your plan does not include this lesson.</span>}
           {l.entitled && blocked && !l.completed && <span className="self-center text-[12px] text-text-2">Complete the lesson before this one first.</span>}
         </div>
       </Card>
       {l.exercises.length > 0 && (
-        <Card title="Practise in the Simulation Lab">
+        <Card title="Practise in Simulation Lab">
           <ul className="space-y-2">
             {l.exercises.map((e) => (
               <li key={e.key} className="flex items-center gap-2 text-[13px]">
                 <FlaskConical size={15} aria-hidden className="text-text-2" />
                 <span className="flex-1">{e.title}</span>
-                <Button size="sm" onClick={() => go(`/lab/practice/${e.key}`)}>Open</Button>
+                <Button size="sm" icon={FlaskConical} onClick={() => go(`/lab/practice/${e.key}`)}>Practise in Simulation Lab</Button>
               </li>
             ))}
           </ul>

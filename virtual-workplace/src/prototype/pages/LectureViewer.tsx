@@ -175,7 +175,7 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
     return (
       <div className="mx-auto max-w-3xl space-y-3">
         <ErrorNotice error={fatal} />
-        <Button onClick={() => go(`/lab/lesson/${lessonId}`)}>Back to the lesson</Button>
+        <Button onClick={() => go(`/lectures/${lessonId}`)}>Back to the lesson</Button>
       </div>
     );
   }
@@ -285,7 +285,7 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
         </Card>
 
         {lec.exercises.length > 0 && (
-          <Card title={<span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden />Practise in the Simulation Lab</span>}>
+          <Card title={<span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden />Practise in Simulation Lab</span>}>
             <ul className="space-y-2">
               {lec.exercises.map((e) => (
                 <li key={e.key} className="flex items-center gap-2 text-[13px]">
@@ -296,7 +296,7 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
             </ul>
           </Card>
         )}
-        <Button variant="ghost" onClick={() => go(`/lab/lesson/${lessonId}`)}>Back to the lesson</Button>
+        <Button variant="ghost" onClick={() => go(`/lectures/${lessonId}`)}>Back to the lesson</Button>
       </div>
       <div className="lecture-print-note hidden">Lecture content cannot be printed. Open the lecture in the JOVLIS portal to view it.</div>
     </div>

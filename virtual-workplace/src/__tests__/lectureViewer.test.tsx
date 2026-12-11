@@ -131,3 +131,21 @@ describe('secure lecture viewer', () => {
     expect(await screen.findByText('Not included in your plan')).toBeTruthy();
   });
 });
+
+describe('lectures live in the Learning area', () => {
+  it('Lecture Materials lists the lessons with View lecture and a Simulation Lab link where practice exists', async () => {
+    const { LectureMaterials } = await import('../prototype/pages/LectureMaterials');
+    const seen: string[] = [];
+    render(<PreferencesProvider store={memStore}><LabProvider api={new MockLabApi()}><LectureMaterials go={(to) => seen.push(to)} /></LabProvider></PreferencesProvider>);
+    const buttons = await screen.findAllByRole('button', { name: 'View lecture' });
+    expect(buttons.length).toBe(5);
+    fireEvent.click(buttons[3]);
+    expect(seen.pop()).toBe('/lectures/crm-operations-m1-l4/view');
+    expect(screen.getAllByRole('button', { name: 'Practise in Simulation Lab' }).length).toBe(1);
+  });
+
+  it('a student outside the programme sees no lessons', async () => {
+    const r = await new MockLabApi({ signedIn: true, active: true, plan: 'starter', programmes: ['VA'] }).myLessons();
+    expect(r.ok && r.lessons.length).toBe(0);
+  });
+});
