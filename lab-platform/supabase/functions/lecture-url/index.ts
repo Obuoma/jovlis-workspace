@@ -1,32 +1,25 @@
-// lecture-url: UNTESTED, NOT DEPLOYED.
-// 1. Calls public.lab_lecture_open with the caller's own JWT, so entitlement, publication status and
-//    access logging are decided by the database (same rules the dev test suite checks).
-// 2. Only if that succeeds, signs the private object with the service role for a short TTL.
-// The service-role key never leaves this function and is never sent to the browser.
+// lecture-url (dev): ORIGINAL lecture files (PPTX / PDF) for authorised staff only.
+// Students never receive original files or their URLs (Lecture Content Protection Policy, 2026-12-11);
+// they view watermarked slide images through lecture-slide. lab_admin_lecture_original decides with the
+// caller's own JWT (admin, academic_reviewer or instructor) and audits every attempt; only then is a
+// 60-second signed URL created with the service role.
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { json, requireEnv } from "../_shared/env.ts";
+import { json, requireEnv, serviceClient } from "../_shared/env.ts";
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const auth = req.headers.get("authorization");
   if (!auth) return json({ error: "not_signed_in" }, 401);
+  let documentId: unknown;
+  try { ({ document_id: documentId } = await req.json()); } catch { return json({ error: "bad_request" }, 400); }
+  if (typeof documentId !== "string" || documentId.length !== 36) return json({ error: "bad_request" }, 400);
 
-  let lessonId: unknown;
-  try { ({ lesson_id: lessonId } = await req.json()); } catch { return json({ error: "bad_request" }, 400); }
-  if (typeof lessonId !== "string" || lessonId.length > 120) return json({ error: "bad_request" }, 400);
-
-  const url = requireEnv("SUPABASE_URL");
-  const asUser = createClient(url, requireEnv("SUPABASE_ANON_KEY"), { global: { headers: { authorization: auth } } });
-  const { data, error } = await asUser.rpc("lab_lecture_open", { p_lesson_id: lessonId });
+  const asUser = createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_ANON_KEY"), { global: { headers: { authorization: auth } } });
+  const { data, error } = await asUser.rpc("lab_admin_lecture_original", { p_document: documentId });
   if (error) return json({ error: "lookup_failed" }, 500);
-  if (!data?.ok) return json(data, 403);
+  if (!data?.ok) return json({ error: data?.error?.reason ?? "forbidden" }, 403);
 
-  const admin = createClient(url, requireEnv("SUPABASE_SERVICE_ROLE_KEY"));
-  const ttl = Math.min(Number(data.ttl_seconds) || 300, 300);
-  const signed = await admin.storage.from(data.bucket).createSignedUrl(data.path, ttl);
-  if (signed.error) return json({ error: "sign_failed" }, 500);
-
-  // Watermark text is returned for the viewer to overlay; the stored PDF is not modified.
-  const { path: _hidden, ...rest } = data;
-  return json({ ...rest, signed_url: signed.data.signedUrl, ttl_seconds: ttl });
+  const signed = await serviceClient().storage.from(data.bucket).createSignedUrl(data.path, 60, { download: true });
+  if (signed.error) return json({ error: "sign_failed" }, 404);
+  return json({ ok: true, kind: data.kind, version: data.version, signed_url: signed.data.signedUrl, ttl_seconds: 60 });
 });

@@ -207,6 +207,8 @@ begin
     results := results || jsonb_build_object('name','D: students cannot register lectures','pass', r#>>'{error,reason}' = 'forbidden');
     perform set_config('request.jwt.claims', jsonb_build_object('sub', rev, 'role', 'authenticated')::text, true);
     perform public.lab_admin_register_lecture('crm-operations-m1-l1', 'pptx', 'test/crm-operations-m1-l1.v1.pptx', 'def');
+    -- keep the persistent dev viewer fixture (same lesson) out of this run; rolled back with the suite
+    update lab_registry.lecture_documents set review_status = 'archived' where legacy_lesson_id = 'crm-operations-m1-l1' and is_test_fixture and version >= 900;
     r := public.lab_admin_register_lecture('crm-operations-m1-l1', 'pdf', 'test/crm-operations-m1-l1.v1.pdf', 'abc', 24);
     doc := (r->>'document_id')::uuid;
     perform set_config('request.jwt.claims', jsonb_build_object('sub', b, 'role', 'authenticated')::text, true);
@@ -220,8 +222,11 @@ begin
     results := results || jsonb_build_object('name','D: reviewer publishes an approved lecture for an approved lesson','pass', (r->>'ok')::boolean, 'detail', r);
     perform set_config('request.jwt.claims', jsonb_build_object('sub', b, 'role', 'authenticated')::text, true);
     r := public.lab_lecture_open('crm-operations-m1-l1');
-    results := results || jsonb_build_object('name','D: entitled student opens the private PDF (path + watermark, short TTL)','pass',
-      (r->>'ok')::boolean and r->>'bucket' = 'lecture-pdfs' and (r->>'ttl_seconds')::int <= 300 and r->>'watermark' like '%@jovlis-dev.example%', 'detail', r);
+    -- Lecture Content Protection Policy (2026-12-11): open returns a view session and a personalised
+    -- watermark, never a bucket, path or signed URL; slides come one by one from the lecture-slide function.
+    results := results || jsonb_build_object('name','D: entitled student opens the lecture (view session + watermark, no file location)','pass',
+      (r->>'ok')::boolean and r ? 'view_session' and not (r ? 'bucket') and not (r ? 'path') and (r->>'download_allowed')::boolean = false
+      and r#>>'{watermark,student_id}' like 'JV-%' and r::text not like '%test/crm-operations-m1-l1.v1.pdf%', 'detail', r);
     perform public.lab_lecture_save_state(doc, 7, array[3,7]);
     perform public.lab_lecture_add_note(doc, 7, 'Check the stage definitions again');
     r := public.lab_lecture_open('crm-operations-m1-l1');
