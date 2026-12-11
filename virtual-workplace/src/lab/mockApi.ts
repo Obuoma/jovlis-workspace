@@ -4,7 +4,7 @@
  * PLACEHOLDER fixture. Lesson titles here are deliberately generic: real titles come only from
  * the curriculum in the database, never from this public repository.
  */
-import type { Check, Contact, Dashboard, Decision, LabApi, LabError, Lesson, PracticeMode, Result, Session, Stage, Submission } from './api';
+import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, Lesson, MembershipStatus, PracticeMode, Result, Session, Stage, Submission } from './api';
 import { PLANS, type PlanCode } from '../prototype/registry';
 
 interface FixtureLesson { id: string; title: string; programme: string; level: number; module: number; position: number; app: string; features: string[]; requires?: string }
@@ -25,7 +25,22 @@ const EXERCISE = {
 };
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.example$/;
 
-export interface MockProfile { signedIn: boolean; active: boolean; plan: PlanCode; programmes: string[] }
+export interface MockProfile { signedIn: boolean; active: boolean; plan: PlanCode; programmes: string[]; role?: 'student' | 'admin' }
+
+/** Mock GoHighLevel side: the same groups and the one test badge as the dev seed. No network calls. */
+const GROUPS: { key: string; name: string; programme: string | null; rule: 'active_student' | 'programme' | 'graduate' }[] = [
+  { key: 'student-community', name: 'JOVLIS Student Community', programme: null, rule: 'active_student' },
+  { key: 'announcements', name: 'Announcements & Events', programme: null, rule: 'active_student' },
+  { key: 'careers', name: 'Career & Job Opportunities', programme: null, rule: 'active_student' },
+  { key: 'freelancing', name: 'Freelancing & Business Opportunities', programme: null, rule: 'active_student' },
+  { key: 'alumni', name: 'Alumni Network', programme: null, rule: 'graduate' },
+  { key: 'hub-va', name: 'Virtual Assistance Hub', programme: 'VA', rule: 'programme' },
+  { key: 'hub-sa', name: 'Sales & Lead Generation Hub', programme: 'SA', rule: 'programme' },
+  { key: 'hub-dm', name: 'Digital Marketing Hub', programme: 'DM', rule: 'programme' },
+  { key: 'hub-cr', name: 'CRM & Customer Success Hub', programme: 'CR', rule: 'programme' },
+  { key: 'hub-ai', name: 'Business Automation & AI Hub', programme: 'AI', rule: 'programme' },
+];
+const TEST_BADGE = { key: 'test.badge.crm_contact_classification', title: 'Test badge: contact classification (development fixture)', competency: 'cr.contact_types' };
 
 interface SessionRow { id: string; mode: PracticeMode; status: 'open' | 'submitted' | 'reset'; result?: Submission }
 interface Ev { type: string; at: string; payload: Record<string, unknown> }
@@ -42,6 +57,10 @@ export class MockLabApi implements LabApi {
   contacts = new Map<string, Contact>();
   events: Ev[] = [];
   audit: { action: string; target: string; detail: unknown }[] = [];
+  /** Mock outbox: what would be sent to GoHighLevel. Nothing leaves the browser. */
+  outbox: { id: number; topic: string; status: 'pending' | 'delivered'; payload: Record<string, unknown> }[] = [];
+  badge: { status: CredentialStatus; issued_at: string | null; verification: string } = { status: 'not_eligible', issued_at: null, verification: 'unverified' };
+  memberships = new Map<string, MembershipStatus>();
   constructor(public profile: MockProfile = { signedIn: true, active: true, plan: 'starter', programmes: ['CR'] }) {}
 
   private maxLevel(programme: string) {
@@ -208,5 +227,58 @@ export class MockLabApi implements LabApi {
     if (s.status === 'open') s.status = 'reset';
     this.emit('practice.reset', { session_id: session, removed: n });
     return { ok: true, removed_contacts: n };
+  }
+
+  private enqueue(topic: string, payload: Record<string, unknown>) {
+    this.outbox.push({ id: this.outbox.length + 1, topic, status: 'pending', payload });
+  }
+
+  /** Eligibility is checked here (as lab_private.evaluate_credentials does); payment alone never qualifies. */
+  async myCredentials(): Promise<Result<{ credentials: Credential[] }>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    if (this.badge.status === 'not_eligible' && this.competencies.has(TEST_BADGE.competency)) {
+      this.badge = { ...this.badge, status: 'pending_issuance' };
+      this.enqueue('ghl.credential.issue', { template_key: TEST_BADGE.key });
+    }
+    const credentials: Credential[] = this.badge.status === 'not_eligible' ? [] : [{
+      id: 'mock-badge', key: TEST_BADGE.key, kind: 'practical_badge', title: TEST_BADGE.title, programme: 'CR', level: 1,
+      status: this.badge.status, requirements_met: 1, requirements_total: 1, issued_at: this.badge.issued_at, credential_url: null,
+      verification: this.badge.verification, test_fixture: true,
+    }];
+    return { ok: true, credentials };
+  }
+
+  async myCommunities(): Promise<Result<Communities>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    for (const g of GROUPS) {
+      const want = g.rule === 'active_student' ? this.profile.active
+        : g.rule === 'programme' ? this.maxLevel(g.programme!) > 0
+        : false; // alumni needs an issued certificate; none exist in the offline fixture
+      const cur = this.memberships.get(g.key) ?? 'not_member';
+      if (want && (cur === 'not_member' || cur === 'revoked')) { this.memberships.set(g.key, 'pending'); this.enqueue('ghl.community.grant', { group: g.key }); }
+      if (!want && (cur === 'active' || cur === 'pending') && g.rule !== 'graduate') { this.memberships.set(g.key, 'revoked'); this.enqueue('ghl.community.revoke', { group: g.key }); }
+    }
+    const groups: CommunityGroup[] = GROUPS.map((g) => ({ key: g.key, name: g.name, programme: g.programme, status: this.memberships.get(g.key) ?? 'not_member' }));
+    return { ok: true, portal_url: null, groups };
+  }
+
+  /** Stand-in for the GHL worker plus the confirmation webhook (lab_private.mock_ghl_dispatch). */
+  deliverMockIntegration(confirm = true) {
+    for (const row of this.outbox.filter((r) => r.status === 'pending')) {
+      row.status = 'delivered';
+      if (!confirm) continue;
+      if (row.topic === 'ghl.credential.issue' && this.badge.status === 'pending_issuance') this.badge = { status: 'issued', issued_at: new Date().toISOString(), verification: 'confirmed_by_webhook' };
+      if (row.topic === 'ghl.community.grant') this.memberships.set(String(row.payload.group), 'active');
+    }
+  }
+
+  async integrationOverview(): Promise<Result<IntegrationOverview>> {
+    if (this.profile.role !== 'admin') return fail('forbidden', 'Integration overview is for administrators.');
+    const count = <T extends string>(xs: T[]) => xs.reduce<Record<string, number>>((m, x) => ({ ...m, [x]: (m[x] ?? 0) + 1 }), {});
+    return {
+      ok: true, adapter: 'mock', outbox: count(this.outbox.map((r) => r.status)), dead_letters: [],
+      credentials: this.badge.status === 'not_eligible' ? {} : { [this.badge.status]: 1 }, verification_queue: 0,
+      contact_mappings: { total: 1, synced: this.outbox.some((r) => r.status === 'delivered') ? 1 : 0 }, webhooks: {},
+    };
   }
 }

@@ -59,6 +59,27 @@ export interface Lesson {
 export interface Session { session_id: string; workspace_id: string; exercise: string; title: string; mode: PracticeMode; instructions: { brief: string; steps: string[]; safety: string } }
 export interface Submission { passed: boolean; checks: Check[]; competency: { key: string; name: string; provisional: boolean; newly_achieved: boolean } | null; mode: PracticeMode; note: string | null; session_id: string }
 
+/** Credential states (lab.student_credentials.status). "issued" is set only after GoHighLevel confirms. */
+export type CredentialStatus = 'not_eligible' | 'in_progress' | 'eligible' | 'pending_issuance' | 'issued' | 'failed' | 'revoked';
+export type CredentialKind = 'certificate' | 'academic_badge' | 'practical_badge' | 'community_badge';
+export interface Credential {
+  id: string; key: string; kind: CredentialKind; title: string; programme: string | null; level: number | null;
+  status: CredentialStatus; requirements_met: number; requirements_total: number; issued_at: string | null;
+  credential_url: string | null; verification: string; test_fixture: boolean;
+}
+export type MembershipStatus = 'not_member' | 'pending' | 'active' | 'revoked' | 'failed';
+export interface CommunityGroup { key: string; name: string; programme: string | null; status: MembershipStatus }
+export interface Communities { portal_url: string | null; groups: CommunityGroup[] }
+export interface IntegrationOverview {
+  adapter: string;
+  outbox: Record<string, number>;
+  dead_letters: { id: number; topic: string; error: string | null; attempts: number }[];
+  credentials: Record<string, number>;
+  verification_queue: number;
+  contact_mappings: { total: number; synced: number };
+  webhooks: Record<string, number>;
+}
+
 export interface LabApi {
   readonly kind: 'mock' | 'supabase';
   dashboard(): Promise<Result<Dashboard>>;
@@ -71,6 +92,9 @@ export interface LabApi {
   listContacts(session?: string): Promise<Result<{ contacts: Contact[] }>>;
   submitPractice(session: string): Promise<Result<Submission>>;
   resetPractice(session: string): Promise<Result<{ removed_contacts: number }>>;
+  myCredentials(): Promise<Result<{ credentials: Credential[] }>>;
+  myCommunities(): Promise<Result<Communities>>;
+  integrationOverview(): Promise<Result<IntegrationOverview>>;
 }
 
 /** Human copy for lock and error reasons (server messages are shown as-is when present). */
@@ -84,6 +108,7 @@ export function reasonTitle(reason: DenyReason): string {
     case 'feature_not_mapped': return 'Not available yet';
     case 'no_published_curriculum': return 'Curriculum not published';
     case 'not_signed_in': return 'Sign in needed';
+    case 'forbidden': return 'Not available to your account';
     default: return 'Locked';
   }
 }

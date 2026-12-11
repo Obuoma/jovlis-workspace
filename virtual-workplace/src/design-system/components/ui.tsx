@@ -40,10 +40,11 @@ export function Card({ title, action, children, className, padded = true }: { ti
   );
 }
 
-export function Badge({ children, tone = 'neutral', icon: Icon }: { children: ReactNode; tone?: 'neutral' | 'brand' | 'success' | 'warning' | 'danger' | 'info'; icon?: LucideIcon }) {
+export function Badge({ children, tone = 'neutral', icon: Icon }: { children: ReactNode; tone?: 'neutral' | 'brand' | 'gold' | 'success' | 'warning' | 'danger' | 'info'; icon?: LucideIcon }) {
   const tones: Record<string, string> = {
     neutral: 'bg-surface-2 text-text-2 border-line',
-    brand: 'bg-[color-mix(in_srgb,var(--brand)_22%,transparent)] text-brand-text border-[color-mix(in_srgb,var(--brand)_45%,transparent)]',
+    brand: 'bg-[color-mix(in_srgb,var(--brand)_12%,transparent)] text-brand-text border-[color-mix(in_srgb,var(--brand)_45%,transparent)]',
+    gold: 'text-gold-text border-[color-mix(in_srgb,var(--gold)_55%,transparent)] bg-[color-mix(in_srgb,var(--gold)_14%,transparent)]',
     success: 'text-success border-[color-mix(in_srgb,var(--success)_40%,transparent)] bg-[color-mix(in_srgb,var(--success)_10%,transparent)]',
     warning: 'text-warning border-[color-mix(in_srgb,var(--warning)_40%,transparent)] bg-[color-mix(in_srgb,var(--warning)_10%,transparent)]',
     danger: 'text-danger-text border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]',

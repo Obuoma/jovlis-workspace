@@ -3,7 +3,7 @@
  * Configure with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (publishable key only;
  * never a service-role key). Authentication reuses the portal's existing Supabase Auth users.
  */
-import type { Contact, Dashboard, Decision, LabApi, Lesson, PracticeMode, Result, Session, Stage, Submission } from './api';
+import type { Communities, Contact, Credential, Dashboard, Decision, IntegrationOverview, LabApi, Lesson, PracticeMode, Result, Session, Stage, Submission } from './api';
 
 export class SupabaseLabApi implements LabApi {
   readonly kind = 'supabase' as const;
@@ -42,4 +42,7 @@ export class SupabaseLabApi implements LabApi {
   listContacts(session?: string) { return this.rpc<Result<{ contacts: Contact[] }>>('lab_crm_list_contacts', { p_session: session ?? null }); }
   submitPractice(session: string) { return this.rpc<Result<Submission>>('lab_submit_practice', { p_session: session }); }
   resetPractice(session: string) { return this.rpc<Result<{ removed_contacts: number }>>('lab_reset_practice', { p_session: session }); }
+  myCredentials() { return this.rpc<Result<{ credentials: Credential[] }>>('lab_my_credentials'); }
+  myCommunities() { return this.rpc<Result<Communities>>('lab_my_communities'); }
+  integrationOverview() { return this.rpc<Result<IntegrationOverview>>('lab_admin_integration_overview'); }
 }

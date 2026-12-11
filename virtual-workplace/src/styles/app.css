@@ -14,6 +14,13 @@
   --color-brand-ink: var(--brand-ink);
   --color-brand-text: var(--brand-text);
   --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-text: var(--gold-text);
+  --color-brand-green: var(--brand-green);
+  --color-green-ink: var(--green-ink);
+  --color-green-text: var(--green-text);
+  --color-navy: var(--navy);
   --color-text: var(--text);
   --color-text-2: var(--text-2);
   --color-muted: var(--text-muted);

@@ -1,7 +1,7 @@
 import {
   LayoutDashboard, GraduationCap, Route, PlayCircle, ClipboardList, ClipboardCheck, BarChart3,
   FlaskConical, AppWindow, ListTodo, Building2, KanbanSquare, MessagesSquare,
-  FolderKanban, Award, BookMarked, BadgeCheck, Bot, LifeBuoy, Settings, PanelLeftClose, PanelLeftOpen,
+  FolderKanban, Award, BookMarked, BadgeCheck, UsersRound, Bot, LifeBuoy, Settings, PanelLeftClose, PanelLeftOpen,
   type LucideIcon,
 } from 'lucide-react';
 import { cx, SectionLabel } from '../components/ui';
@@ -29,7 +29,8 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     { label: 'Portfolio', to: '/portfolio', icon: FolderKanban },
     { label: 'Competencies', to: '/competencies', icon: Award },
     { label: 'Career Resources', to: '/career', icon: BookMarked },
-    { label: 'Certificates', to: '/certificates', icon: BadgeCheck },
+    { label: 'Certificates & Badges', to: '/certificates', icon: BadgeCheck },
+    { label: 'Community', to: '/community', icon: UsersRound },
   ] },
   { section: 'Support', items: [
     { label: 'JOVLIS AI Assistant', to: '/assistant', icon: Bot },
@@ -98,7 +99,12 @@ export function Sidebar({ route, go, collapsed, onToggle, footer }: { route: str
   );
 }
 
-/** Text wordmark placeholder. Replace with the official JOVLIS logo files (light and dark variants) from the portal. */
+/**
+ * Text wordmark PLACEHOLDER. The official JOVLIS logo (blue and gold emblem, gold star, open book, green
+ * school name) must be used unaltered and must not be redrawn here. Copies are published on the existing
+ * sites (portal.jovlis.org/logo.webp and the jovlis.org header image); the master files with light and dark
+ * variants have been requested from JOVLIS. Until they arrive this placeholder stays.
+ */
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2" aria-label="JOVLIS Virtual Workplace">
