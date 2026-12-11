@@ -1,6 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { LabApi } from './api';
-import { MockLabApi } from './mockApi';
+import { createDemoApi } from './demo';
 import { SupabaseLabApi } from './supabaseApi';
 
 const Ctx = createContext<LabApi | null>(null);
@@ -11,7 +11,7 @@ export function createLabApi(): LabApi {
   const url = env.VITE_SUPABASE_URL;
   const key = env.VITE_SUPABASE_PUBLISHABLE_KEY;
   if (url && key) return new SupabaseLabApi(url, key, () => sessionStorage.getItem('jovlis.access_token'));
-  return new MockLabApi();
+  return createDemoApi();
 }
 
 export function LabProvider({ api, children }: { api?: LabApi; children: ReactNode }) {

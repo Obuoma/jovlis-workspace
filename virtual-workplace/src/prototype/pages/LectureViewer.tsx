@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TouchEvent as ReactTouchEvent } from 'react';
 import {
-  Bookmark, BookmarkCheck, Bot, ChevronLeft, ChevronRight, FlaskConical, HelpCircle, LayoutGrid, Maximize2, Minimize2,
-  ShieldCheck, StickyNote, ZoomIn, ZoomOut,
+  Bookmark, BookmarkCheck, Bot, CheckCircle2, ChevronLeft, ChevronRight, Circle, FlaskConical, HelpCircle, LayoutGrid, Lock,
+  Maximize2, Minimize2, PanelLeftClose, PanelLeftOpen, PlayCircle, ShieldCheck, StickyNote, ZoomIn, ZoomOut,
 } from 'lucide-react';
 import { useLab } from '../../lab/LabContext';
-import type { LabError, LectureOpen } from '../../lab/api';
+import type { Curriculum, CurriculumLesson, LabError, LectureOpen, Lesson } from '../../lab/api';
+import { levelName } from '../../lab/curriculum';
 import { BRAND } from '../../design-system/brand';
-import { Badge, Button, Card, Kbd, cx } from '../../design-system/components/ui';
+import { Button, Card, Kbd, StatusTag, cx } from '../../design-system/components/ui';
 import { ErrorNotice, Skeleton } from './common';
 
 const SESSION_ENDED = new Set(['session_expired', 'session_revoked', 'invalid_session']);
@@ -41,6 +42,24 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
   const cache = useRef<Map<string, string>>(new Map());
   const inflight = useRef<Set<string>>(new Set());
   const touchX = useRef<number | null>(null);
+  const [meta, setMeta] = useState<Lesson | null>(null);
+  const [course, setCourse] = useState<Curriculum | null>(null);
+  const [outline, setOutline] = useState(() => localStorage.getItem('jovlis.viewerOutline') !== 'closed');
+  const [side, setSide] = useState<'notes' | 'check' | 'tutor'>('notes');
+
+  // Where this lecture sits in the programme: used for the outline and previous/next lesson.
+  useEffect(() => {
+    let live = true;
+    setMeta(null); setCourse(null);
+    api.lesson(lessonId).then(async (r) => {
+      if (!live || !r.ok) return;
+      setMeta(r);
+      const c = await api.curriculum(r.programme);
+      if (live && c.ok) setCourse(c);
+    });
+    return () => { live = false; };
+  }, [api, lessonId]);
+  useEffect(() => { localStorage.setItem('jovlis.viewerOutline', outline ? 'open' : 'closed'); }, [outline]);
 
   // ---------------------------------------------------------------- open (and resume)
   const open = useCallback(async () => {
@@ -187,8 +206,10 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
   const block = (e: { preventDefault: () => void }) => e.preventDefault();
 
   return (
-    <div className="lecture-protected mx-auto grid max-w-6xl gap-4 lg:grid-cols-[minmax(0,1fr)_300px]" onCopy={block} onCut={block}>
+    <div className={cx('lecture-protected mx-auto grid max-w-[1560px] gap-5', outline ? 'xl:grid-cols-[264px_minmax(0,1fr)_320px] lg:grid-cols-[minmax(0,1fr)_320px]' : 'lg:grid-cols-[minmax(0,1fr)_320px]')} onCopy={block} onCut={block}>
+      {outline && <Outline course={course} meta={meta} current={lessonId} go={go} onClose={() => setOutline(false)} />}
       <div className="min-w-0 space-y-3">
+        <LectureHeader meta={meta} course={course} current={lessonId} go={go} outline={outline} onOutline={() => setOutline((v) => !v)} />
         <div ref={frame} className={cx('rounded-[10px] border border-line bg-surface shadow-card', full && 'flex h-full flex-col justify-center bg-black')}>
           {/* toolbar */}
           <div className={cx('flex flex-wrap items-center gap-1 border-b border-line px-2 py-2 sm:gap-1.5 sm:px-3', full && 'border-white/10 text-white')}>
@@ -252,37 +273,56 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
       </div>
 
       {/* side panel */}
-      <div className="space-y-4">
-        <Card title={<span className="inline-flex items-center gap-1.5"><StickyNote size={15} aria-hidden />Notes on slide {page}</span>}>
-          {pageNotes.length === 0 && <p className="text-[13px] text-text-2">No notes on this slide yet. Notes are private to you.</p>}
-          <ul className="space-y-2">
-            {pageNotes.map((n) => <li key={n.id} className="rounded-md bg-surface-2 px-2 py-1.5 text-[13px] whitespace-pre-wrap">{n.body}</li>)}
-          </ul>
-          <label className="mt-3 block text-[12px] text-text-2">
-            Add a note
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000}
-              className="mt-1 h-20 w-full rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-text" />
-          </label>
-          {noteErr && <div className="mt-2"><ErrorNotice error={noteErr} /></div>}
-          <Button size="sm" className="mt-2" onClick={addNote} disabled={!draft.trim()}>Save note</Button>
-        </Card>
+      <aside className="space-y-4">
+        <div role="tablist" aria-label="Lecture tools" className="flex rounded-lg border border-line bg-surface p-1">
+          {([['notes', 'Notes', StickyNote], ['check', 'Check', HelpCircle], ['tutor', 'AI Tutor', Bot]] as const).map(([k, label, Icon]) => (
+            <button key={k} role="tab" aria-selected={side === k} onClick={() => setSide(k)}
+              className={cx('flex flex-1 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-[13px]', side === k ? 'bg-surface-2 font-semibold text-text' : 'text-text-2 hover:text-text')}>
+              <Icon size={14} aria-hidden />{label}
+            </button>
+          ))}
+        </div>
 
-        {bookmarks.length > 0 && (
-          <Card title="Bookmarks">
-            <div className="flex flex-wrap gap-1.5">
-              {bookmarks.map((b) => <Button key={b} size="sm" variant={b === page ? 'primary' : 'secondary'} onClick={() => goto(b)}>Slide {b}</Button>)}
-            </div>
+        {side === 'notes' && (
+          <Card title={`Notes on slide ${page}`}>
+            {pageNotes.length === 0 && <p className="text-[13px] text-text-2">No notes on this slide yet. Notes are private to you.</p>}
+            <ul className="space-y-2">
+              {pageNotes.map((n) => <li key={n.id} className="rounded-md bg-surface-2 px-2 py-1.5 text-[13px] whitespace-pre-wrap">{n.body}</li>)}
+            </ul>
+            <label className="mt-3 block text-[12px] text-text-2">
+              Add a note
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000}
+                className="mt-1 h-20 w-full rounded-md border border-line bg-surface px-2 py-1 text-[13px] text-text" />
+            </label>
+            {noteErr && <div className="mt-2"><ErrorNotice error={noteErr} /></div>}
+            <Button size="sm" className="mt-2" onClick={addNote} disabled={!draft.trim()}>Save note</Button>
+            {bookmarks.length > 0 && (
+              <div className="mt-5 border-t border-line pt-4">
+                <div className="mb-2 text-[12px] font-semibold uppercase tracking-wide text-text-2">Bookmarks</div>
+                <div className="flex flex-wrap gap-1.5">
+                  {bookmarks.map((b) => <Button key={b} size="sm" variant={b === page ? 'primary' : 'secondary'} onClick={() => goto(b)}>Slide {b}</Button>)}
+                </div>
+              </div>
+            )}
           </Card>
         )}
 
-        <Card title={<span className="inline-flex items-center gap-1.5"><HelpCircle size={15} aria-hidden />Knowledge check</span>}>
-          <p className="text-[13px] text-text-2">No knowledge check has been approved for this lecture yet. Questions appear here once an academic reviewer approves them.</p>
-        </Card>
+        {side === 'check' && (
+          <Card title="Knowledge check">
+            <p className="text-[13px] text-text-2">No knowledge check has been approved for this lecture yet. Questions appear here once an academic reviewer approves them.</p>
+            <div className="mt-3"><StatusTag status="approval" /></div>
+          </Card>
+        )}
 
-        <Card title={<span className="inline-flex items-center gap-1.5"><Bot size={15} aria-hidden />AI Tutor</span>}>
-          <p className="text-[13px] text-text-2">The AI Tutor is not available yet. When it is, you will be able to ask about the slide you are on.</p>
-          <div className="mt-2"><Badge>Not built yet</Badge></div>
-        </Card>
+        {side === 'tutor' && (
+          <Card title="AI Tutor">
+            <p className="text-[13px] text-text-2">
+              When it is connected, the tutor will answer questions about slide {page}{meta ? ` of "${meta.title}"` : ''}, using only approved course material.
+              It is not connected in this preview, so nothing you type here is sent anywhere.
+            </p>
+            <div className="mt-3"><StatusTag status="planned" /></div>
+          </Card>
+        )}
 
         {lec.exercises.length > 0 && (
           <Card title={<span className="inline-flex items-center gap-1.5"><FlaskConical size={15} aria-hidden />Practise in Simulation Lab</span>}>
@@ -290,15 +330,92 @@ export function LectureViewer({ lessonId, go }: { lessonId: string; go: (to: str
               {lec.exercises.map((e) => (
                 <li key={e.key} className="flex items-center gap-2 text-[13px]">
                   <span className="flex-1">{e.title}</span>
-                  <Button size="sm" onClick={() => go(`/lab/practice/${e.key}`)}>Open</Button>
+                  <Button size="sm" variant="go" onClick={() => go(`/lab/practice/${e.key}`)}>Open</Button>
                 </li>
               ))}
             </ul>
           </Card>
         )}
         <Button variant="ghost" onClick={() => go(`/lectures/${lessonId}`)}>Back to the lesson</Button>
-      </div>
+      </aside>
       <div className="lecture-print-note hidden">Lecture content cannot be printed. Open the lecture in the JOVLIS portal to view it.</div>
     </div>
+  );
+}
+
+const flat = (c: Curriculum | null) => (c ? c.levels.flatMap((lv) => lv.modules.flatMap((m) => m.lessons)) : []);
+const lessonHref = (l: CurriculumLesson) => (l.lecture_published ? `/lectures/${l.lesson_id}/view` : `/lectures/${l.lesson_id}`);
+
+function LectureHeader({ meta, course, current, go, outline, onOutline }: {
+  meta: Lesson | null; course: Curriculum | null; current: string; go: (to: string) => void; outline: boolean; onOutline: () => void;
+}) {
+  const all = flat(course);
+  const i = all.findIndex((l) => l.lesson_id === current);
+  const prev = i > 0 ? all[i - 1] : null;
+  const next = i >= 0 && i < all.length - 1 ? all[i + 1] : null;
+  const usable = (l: CurriculumLesson | null) => !!l && l.state !== 'locked';
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Button size="sm" variant="ghost" icon={outline ? PanelLeftClose : PanelLeftOpen} onClick={onOutline} aria-pressed={outline} aria-label={outline ? 'Hide course outline' : 'Show course outline'} />
+      <div className="min-w-0 flex-1">
+        {meta && <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-brand-text">Level {meta.level} · {levelName(meta.level)} · Module {meta.module}</div>}
+        <h1 className="truncate font-display text-[20px] font-semibold text-text">{meta?.title ?? 'Lecture'}</h1>
+      </div>
+      <Button size="sm" variant="secondary" icon={ChevronLeft} disabled={!usable(prev)} onClick={() => prev && go(lessonHref(prev))}
+        title={prev ? prev.title : undefined}>Previous lesson</Button>
+      <Button size="sm" variant="secondary" disabled={!usable(next)} onClick={() => next && go(lessonHref(next))}
+        title={next ? (next.state === 'locked' ? 'Locked until this lesson is complete' : next.title) : undefined}>Next lesson<ChevronRight size={15} aria-hidden /></Button>
+    </div>
+  );
+}
+
+function Outline({ course, meta, current, go, onClose }: {
+  course: Curriculum | null; meta: Lesson | null; current: string; go: (to: string) => void; onClose: () => void;
+}) {
+  const level = course?.levels.find((lv) => lv.level === meta?.level);
+  const [open, setOpen] = useState<number | null>(null);
+  const shown = open ?? meta?.module ?? 1;
+  return (
+    <nav aria-label="Course outline" className="hidden max-h-[calc(100vh-140px)] overflow-y-auto rounded-[10px] border border-line bg-surface xl:block scroll-thin">
+      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
+        <div className="min-w-0 flex-1">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.1em] text-text-2">Course outline</div>
+          <div className="truncate text-[13px] font-semibold text-text">{level ? `Level ${level.level} · ${level.name}` : 'Loading…'}</div>
+        </div>
+        <Button size="sm" variant="ghost" icon={PanelLeftClose} onClick={onClose} aria-label="Hide course outline" />
+      </div>
+      {level?.modules.map((m) => {
+        const done = m.lessons.filter((l) => l.state === 'completed').length;
+        const isOpen = shown === m.module;
+        return (
+          <div key={m.module} className="border-b border-line last:border-0">
+            <button aria-expanded={isOpen} onClick={() => setOpen(isOpen ? -1 : m.module)} className="flex w-full items-start gap-2 px-4 py-2.5 text-left hover:bg-surface-2">
+              <ChevronRight size={14} aria-hidden className={cx('mt-0.5 shrink-0 text-text-2 transition-transform', isOpen && 'rotate-90')} />
+              <span className="min-w-0 flex-1 text-[13px]">
+                <span className="block font-medium text-text">Module {m.module}{m.title ? `: ${m.title}` : ''}</span>
+                <span className="text-[12px] text-text-2">{done} of {m.lessons.length} complete</span>
+              </span>
+            </button>
+            {isOpen && (
+              <ul className="pb-2">
+                {m.lessons.map((l) => {
+                  const here = l.lesson_id === current;
+                  const Icon = l.state === 'completed' ? CheckCircle2 : l.state === 'locked' ? Lock : here ? PlayCircle : Circle;
+                  return (
+                    <li key={l.lesson_id}>
+                      <button disabled={l.state === 'locked'} aria-current={here ? 'page' : undefined} onClick={() => go(lessonHref(l))}
+                        className={cx('flex w-full items-start gap-2 py-1.5 pl-9 pr-3 text-left text-[13px]', here ? 'bg-[color-mix(in_srgb,var(--brand)_10%,transparent)] font-semibold text-text' : 'text-text-2 hover:text-text disabled:cursor-not-allowed disabled:opacity-60')}>
+                        <Icon size={14} aria-hidden className={cx('mt-0.5 shrink-0', l.state === 'completed' && 'text-green-text')} />
+                        <span className="min-w-0 flex-1">{l.title}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        );
+      })}
+    </nav>
   );
 }

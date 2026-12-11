@@ -122,7 +122,10 @@ describe('secure lecture viewer', () => {
     wrap(new MockLabApi());
     await screen.findByAltText('Lecture slide 1 of 8');
     expect(screen.getByText(/No website can fully stop screenshots/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /Check/ }));
     expect(screen.getByText(/No knowledge check has been approved/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: /AI Tutor/ }));
+    expect(screen.getByText(/not connected in this preview/)).toBeTruthy();
   });
 
   it('explains when the plan does not include the lecture', async () => {

@@ -17,18 +17,35 @@ export type ProgrammeCode = 'VA' | 'SA' | 'DM' | 'CR' | 'AI';
 export interface Programme {
   code: ProgrammeCode;
   name: string;
+  /** The programme's workspace identity (Joy, 11 Dec 2026). */
   workspace: string;
   icon: LucideIcon;
   accentVar: string;
   accentTextVar: string;
+  /** One line on what the workspace is for. */
+  tagline: string;
+  /** Art direction for the hero photograph (to be sourced from a licensed library). */
+  photo: string;
+  /** Visual personality of the dashboard hero. */
+  motif: 'ledger' | 'signal' | 'canvas' | 'orbit' | 'blueprint';
 }
 
 export const PROGRAMMES: Programme[] = [
-  { code: 'VA', name: 'Virtual Assistance', workspace: 'Executive Workspace', icon: Briefcase, accentVar: '--prog-va', accentTextVar: '--prog-va-text' },
-  { code: 'SA', name: 'Sales & Lead Generation', workspace: 'Revenue Workspace', icon: TrendingUp, accentVar: '--prog-sa', accentTextVar: '--prog-sa-text' },
-  { code: 'DM', name: 'Digital Marketing', workspace: 'Growth Workspace', icon: Megaphone, accentVar: '--prog-dm', accentTextVar: '--prog-dm-text' },
-  { code: 'CR', name: 'CRM & Customer Success', workspace: 'Customer Operations Workspace', icon: Users, accentVar: '--prog-cr', accentTextVar: '--prog-cr-text' },
-  { code: 'AI', name: 'Business Automation & AI', workspace: 'Engineering Workspace', icon: Workflow, accentVar: '--prog-ai', accentTextVar: '--prog-ai-text' },
+  { code: 'VA', name: 'Virtual Assistance', workspace: 'Executive Workspace', icon: Briefcase, accentVar: '--prog-va', accentTextVar: '--prog-va-text',
+    tagline: 'Run an executive\'s inbox, calendar, travel and documents with calm precision.', motif: 'ledger',
+    photo: 'A Nigerian executive assistant at a bright, tidy desk in Lagos, laptop and planner open, mid-call with a client abroad. Natural light, calm and composed.' },
+  { code: 'SA', name: 'Sales & Lead Generation', workspace: 'Revenue Command Centre', icon: TrendingUp, accentVar: '--prog-sa', accentTextVar: '--prog-sa-text',
+    tagline: 'Find, qualify and win customers with a disciplined pipeline.', motif: 'signal',
+    photo: 'A Ghanaian sales development rep with a headset, energetic mid-conversation, pipeline board softly out of focus behind. Modern open-plan office.' },
+  { code: 'DM', name: 'Digital Marketing', workspace: 'Growth Studio', icon: Megaphone, accentVar: '--prog-dm', accentTextVar: '--prog-dm-text',
+    tagline: 'Plan, launch and measure campaigns that grow a brand.', motif: 'canvas',
+    photo: 'Two young African marketers reviewing a campaign storyboard on a large screen in a creative studio, sticky notes and colour swatches nearby.' },
+  { code: 'CR', name: 'CRM & Customer Success', workspace: 'Customer Operations Centre', icon: Users, accentVar: '--prog-cr', accentTextVar: '--prog-cr-text',
+    tagline: 'Keep every customer record clean and every relationship moving forward.', motif: 'orbit',
+    photo: 'A Kenyan customer success manager on a video call, warm smile, CRM dashboard visible on a second monitor. Professional, reassuring.' },
+  { code: 'AI', name: 'Business Automation & AI', workspace: 'Automation Engineering Studio', icon: Workflow, accentVar: '--prog-ai', accentTextVar: '--prog-ai-text',
+    tagline: 'Design, build and operate reliable automations and AI systems.', motif: 'blueprint',
+    photo: 'A South African automation engineer at a dual-monitor setup sketching a workflow diagram on glass; code and flow nodes on screen. Focused, technical.' },
 ];
 export const programme = (code: ProgrammeCode) => PROGRAMMES.find((p) => p.code === code)!;
 

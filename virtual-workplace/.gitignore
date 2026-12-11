@@ -3,3 +3,4 @@ dist/
 *.local
 .env*
 tsconfig.tsbuildinfo
+src/demo/*.local.json

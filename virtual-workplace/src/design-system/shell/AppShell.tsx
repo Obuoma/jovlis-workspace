@@ -23,11 +23,12 @@ export function AppShell({ route, go, title, panel, actions, children, footer }:
   return (
     <div className="flex h-full overflow-hidden">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-surface focus:px-3 focus:py-2">Skip to content</a>
-      <Sidebar route={route} go={go} collapsed={collapsed} onToggle={() => setPref('sidebarCollapsed', !prefs.sidebarCollapsed)} footer={footer} />
+      <Sidebar route={route} go={go} collapsed={collapsed} onToggle={() => setPref('sidebarCollapsed', !prefs.sidebarCollapsed)} footer={footer}
+        closed={prefs.navClosed} onToggleGroup={(g) => setPref('navClosed', prefs.navClosed.includes(g) ? prefs.navClosed.filter((x) => x !== g) : [...prefs.navClosed, g])} />
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar title={title} programme={programme} onProgramme={setProgramme} onSearch={() => setPalette(true)} onTogglePanel={togglePanel} notifications={0} />
         <div className="flex min-h-0 flex-1">
-          <main id="main" tabIndex={-1} className="scroll-thin min-w-0 flex-1 overflow-y-auto p-4 md:p-6">{children}</main>
+          <main id="main" tabIndex={-1} className="scroll-thin min-w-0 flex-1 overflow-y-auto px-4 py-6 md:px-10 md:py-9">{children}</main>
           {panelOpen && <ContextPanel onClose={closePanel}>{panel}</ContextPanel>}
         </div>
       </div>

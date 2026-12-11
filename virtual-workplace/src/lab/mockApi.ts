@@ -4,8 +4,9 @@
  * PLACEHOLDER fixture. Lesson titles here are deliberately generic: real titles come only from
  * the curriculum in the database, never from this public repository.
  */
-import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, LessonSummary, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
-import { PLANS, type PlanCode } from '../prototype/registry';
+import type { Check, Communities, CommunityGroup, Contact, Curriculum, CurriculumLesson, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, LessonSummary, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
+import { PLANS, type PlanCode, type ProgrammeCode } from '../prototype/registry';
+import { CURRICULUM, curriculumLesson, levelName, programmeLessons } from './curriculum';
 
 interface FixtureLesson { id: string; title: string; programme: string; level: number; module: number; position: number; app: string; features: string[]; requires?: string }
 const L = (n: number, features: string[]): FixtureLesson => ({
@@ -25,7 +26,16 @@ const EXERCISE = {
 };
 const EMAIL = /^[a-z0-9._%+-]+@[a-z0-9.-]+\.example$/;
 
-export interface MockProfile { signedIn: boolean; active: boolean; plan: PlanCode; programmes: string[]; role?: 'student' | 'admin' }
+export interface MockProfile { signedIn: boolean; active: boolean; plan: PlanCode; programmes: string[]; role?: 'student' | 'admin'; name?: string }
+
+/** A lesson from the 5-lesson logic fixture, or from the whole curriculum (preview). Fixture rules win. */
+function findAny(id: string): FixtureLesson | undefined {
+  const f = FIXTURE.find((x) => x.id === id);
+  const c = curriculumLesson(id);
+  if (f) return c && CURRICULUM.real_titles ? { ...f, title: c.t } : f;
+  if (!c) return undefined;
+  return { id: c.id, title: c.t, programme: c.p, level: c.lv, module: c.m, position: c.n, app: c.app ?? '', features: [], requires: c.pre[0] };
+}
 
 /** Mock GoHighLevel side: the same groups and the one test badge as the dev seed. No network calls. */
 const GROUPS: { key: string; name: string; programme: string | null; rule: 'active_student' | 'programme' | 'graduate' }[] = [
@@ -66,12 +76,34 @@ export class MockLabApi implements LabApi {
   lectureState = new Map<string, { last: number; bookmarks: number[]; notes: { id: string; page: number; body: string }[] }>();
   slideLog: { at: number; slide: number; granted: boolean; reason?: string }[] = [];
   slidesPerMinute = 90;
+  /** Administrator preview (mirrors lab_admin_set_preview on the server). Only role 'admin' can turn it on. */
+  adminPreview = false;
+  /** Package an administrator is previewing as a student. Never changes the real subscription. */
+  previewAs: { plan: PlanCode; programmes: string[] } | null = null;
   constructor(public profile: MockProfile = { signedIn: true, active: true, plan: 'starter', programmes: ['CR'] }) {}
+
+  get previewing() { return this.adminPreview && this.profile.signedIn && this.profile.role === 'admin'; }
+  setAdminPreview(on: boolean): Result<{ on: boolean }> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    if (this.profile.role !== 'admin') return fail('forbidden', 'Administrator preview is only available to JOVLIS administrators.');
+    this.adminPreview = on;
+    this.audit.push({ action: 'admin_preview', target: on ? 'on' : 'off', detail: null });
+    return { ok: true, on };
+  }
+  setPreviewPackage(plan: PlanCode | null, programmes: string[] = []): Result<{ plan: PlanCode | null }> {
+    if (this.profile.role !== 'admin') return fail('forbidden', 'Package preview is only available to JOVLIS administrators.');
+    this.previewAs = plan ? { plan, programmes: programmes.slice(0, PLANS[plan].programmes) } : null;
+    this.audit.push({ action: 'preview_package', target: plan ?? 'own', detail: programmes });
+    return { ok: true, plan };
+  }
 
   private maxLevel(programme: string) {
     const p = this.profile;
     if (!p.active) return 0;
-    if (PLANS[p.plan].programmes >= 5 || p.programmes.includes(programme)) return PLANS[p.plan].level;
+    if (this.previewing) return 5;
+    const plan = this.previewAs?.plan ?? p.plan;
+    const progs = this.previewAs?.programmes ?? p.programmes;
+    if (PLANS[plan].programmes >= 5 || progs.includes(programme)) return PLANS[plan].level;
     return 0;
   }
   private emit(type: string, payload: Record<string, unknown>) { this.events.unshift({ type, at: new Date().toISOString(), payload }); }
@@ -81,6 +113,7 @@ export class MockLabApi implements LabApi {
     if (!this.profile.signedIn) return deny('not_signed_in', 'Sign in to use the Simulation Lab.');
     if (!KNOWN_FEATURES.has(feature)) return deny('unknown_feature', 'This feature is not in the application registry.');
     if (!this.profile.active) return deny('subscription_inactive', 'Your subscription is not active. Reactivate it to keep practising.');
+    if (this.previewing) return { allowed: true, unlocked_by: 'admin_preview' };
     const granting = FIXTURE.filter((l) => l.features.includes(feature));
     if (!granting.length) return deny('feature_not_mapped', 'This feature is not unlocked by any published lesson yet.');
     const enrolled = granting.filter((l) => this.maxLevel(l.programme) > 0);
@@ -108,10 +141,15 @@ export class MockLabApi implements LabApi {
     const subs = [...this.sessions.values()];
     return {
       ok: true,
+      student_name: this.profile.name ?? null,
       curriculum: { id: 'mock', label: 'Placeholder fixture (offline prototype)', state: 'published', is_test_fixture: true },
       entitlements: ents.map((p) => ({ programme: p, name: p, max_level: this.maxLevel(p), level_name: '', source: `subscription:${this.profile.plan}` })),
-      subscription: this.profile.signedIn ? { plan: this.profile.plan, plan_name: PLANS[this.profile.plan].name, status: this.profile.active ? 'active' : 'expired', interval: 'month', period_end: '' } : null,
-      progress: ents.includes('CR') ? [{ programme: 'CR', level: 1, completed: FIXTURE.filter((l) => this.completed.has(l.id)).length, total: FIXTURE.length }] : [],
+      subscription: this.profile.signedIn ? { plan: this.previewAs?.plan ?? this.profile.plan, plan_name: PLANS[this.previewAs?.plan ?? this.profile.plan].name, status: this.profile.active ? 'active' : 'expired', interval: 'month', period_end: '' } : null,
+      progress: ents.map((p) => {
+        const lv = this.maxLevel(p);
+        const inLevel = programmeLessons(p as ProgrammeCode).filter((l) => l.lv <= lv);
+        return { programme: p, level: lv, completed: inLevel.filter((l) => this.completed.has(l.id)).length, total: inLevel.length };
+      }),
       completed_lessons: [...this.completed],
       competencies: [...this.competencies].map(([key, at]) => ({ key, name: EXERCISE.competency.name, provisional: true, achieved_at: at })),
       practice: { total: subs.length, submitted: subs.filter((s) => s.status === 'submitted').length, passed: subs.filter((s) => s.result?.passed).length },
@@ -121,9 +159,9 @@ export class MockLabApi implements LabApi {
   }
 
   async lesson(id: string): Promise<Result<Lesson>> {
-    const l = FIXTURE.find((x) => x.id === id);
+    const l = findAny(id);
     if (!l) return fail('not_found', 'Lesson is not in the published curriculum.');
-    const pre = l.requires ? FIXTURE.find((x) => x.id === l.requires)! : undefined;
+    const pre = l.requires ? findAny(l.requires) : undefined;
     return {
       ok: true, lesson_id: l.id, title: l.title, programme: l.programme, level: l.level, module: l.module, position: l.position, application: l.app,
       completed: this.completed.has(l.id), entitled: l.level <= this.maxLevel(l.programme),
@@ -132,10 +170,44 @@ export class MockLabApi implements LabApi {
     };
   }
 
+  async curriculum(programme: string): Promise<Result<Curriculum>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    const max = this.maxLevel(programme);
+    const enrolled = this.profile.active && max > 0;
+    const src = CURRICULUM.programmes.find((p) => p.code === programme);
+    const lessons = programmeLessons(programme as ProgrammeCode);
+    if (!src || lessons.length === 0) return fail('not_found', 'Programme not found.');
+    const toLesson = (c: (typeof lessons)[number]): CurriculumLesson => {
+      const done = this.completed.has(c.id);
+      let reason: string | null = null;
+      if (!this.profile.active) reason = 'subscription_inactive';
+      else if (this.previewing) reason = null;
+      else if (max === 0) reason = 'not_enrolled';
+      else if (c.lv > max) reason = 'level_too_low';
+      else if (c.pre.some((p) => !this.completed.has(p))) reason = 'prerequisites_missing';
+      return {
+        lesson_id: c.id, title: findAny(c.id)!.title, level: c.lv, module: c.m, position: c.n, minutes: c.min, application: c.app,
+        state: done ? 'completed' : reason ? 'locked' : 'available', lock_reason: done ? null : reason,
+        prerequisites: c.pre.map((id) => ({ id, title: findAny(id)?.title ?? id })),
+        has_practice: c.id === EXERCISE.lesson, lecture_published: true,
+      };
+    };
+    return {
+      ok: true, programme, enrolled, max_level: max, placeholder_titles: !CURRICULUM.real_titles,
+      levels: src.levels.map((lv) => {
+        const mods = [...new Set(lessons.filter((l) => l.lv === lv.level).map((l) => l.m))].sort((a, b) => a - b);
+        return {
+          level: lv.level, name: levelName(lv.level), hours: lv.hours, project: lv.project, unlocked: enrolled && lv.level <= max,
+          modules: mods.map((m) => ({ module: m, title: null, lessons: lessons.filter((l) => l.m === m).sort((a, b) => a.n - b.n).map(toLesson) })),
+        };
+      }),
+    };
+  }
+
   async myLessons(): Promise<Result<{ lessons: LessonSummary[] }>> {
     if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
     const lessons = FIXTURE.filter((l) => this.maxLevel(l.programme) > 0).map((l) => ({
-      lesson_id: l.id, title: l.title, programme: l.programme, level: l.level, module: l.module, position: l.position,
+      lesson_id: l.id, title: findAny(l.id)!.title, programme: l.programme, level: l.level, module: l.module, position: l.position,
       completed: this.completed.has(l.id), entitled: l.level <= this.maxLevel(l.programme),
       lecture_published: true, has_practice: l.id === EXERCISE.lesson,
     }));
@@ -144,7 +216,7 @@ export class MockLabApi implements LabApi {
 
   async completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>> {
     if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
-    const l = FIXTURE.find((x) => x.id === id);
+    const l = findAny(id);
     if (!l) return fail('not_found', 'Lesson is not in the published curriculum.');
     if (l.level > this.maxLevel(l.programme)) return fail('not_entitled', 'Your plan does not include this lesson.');
     if (l.requires && !this.completed.has(l.requires)) return fail('prerequisites_missing', 'Complete the prerequisite lessons first.', { missing: [l.requires] });
@@ -303,7 +375,7 @@ export class MockLabApi implements LabApi {
     return { copyright: '© JOVLIS School of Technology & Digital Careers', licensed_to: 'Prototype Student', student_id: 'JV-PROTOTYPE', notice: 'Personal educational use only. Unauthorised distribution prohibited.' };
   }
   private lectureCheck(lessonId: string): string | null {
-    const l = FIXTURE.find((x) => x.id === lessonId);
+    const l = findAny(lessonId);
     if (!l) return 'no_lecture';
     if (!this.profile.signedIn) return 'not_signed_in';
     if (l.level > this.maxLevel(l.programme)) return 'not_entitled';

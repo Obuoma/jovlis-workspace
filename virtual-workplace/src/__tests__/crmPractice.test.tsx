@@ -55,8 +55,8 @@ describe('CRM practice screen', () => {
 describe('Dashboard', () => {
   it('shows only real values from the API (zeros for a new student)', async () => {
     wrap(new MockLabApi(), <Dashboard go={() => undefined} />);
-    expect(await screen.findByText('Lessons completed')).toBeTruthy();
-    expect(screen.getByText('Nothing yet')).toBeTruthy();
-    expect(screen.getByText(/test fixture, not approved curriculum/)).toBeTruthy();
+    expect(await screen.findByText('No certificates or badges issued yet.')).toBeTruthy();
+    expect(screen.queryByText(/Amara/)).toBeNull();
+    expect(screen.queryByText(/[1-9]\d* lessons? completed/i)).toBeNull();
   });
 });

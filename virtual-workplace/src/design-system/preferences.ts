@@ -14,15 +14,18 @@ export interface Preferences {
   contextPanelWidth: number;
   lowBandwidth: boolean;
   mode: 'learning' | 'working';
+  /** Navigation groups the student folded away. */
+  navClosed: string[];
 }
 
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   sidebarCollapsed: false,
-  contextPanelOpen: true,
+  contextPanelOpen: false,
   contextPanelWidth: 320,
   lowBandwidth: false,
   mode: 'learning',
+  navClosed: [],
 };
 
 export interface PreferenceStore {
@@ -50,6 +53,7 @@ export function sanitise(raw: unknown): Preferences {
   if (typeof r.contextPanelWidth === 'number' && Number.isFinite(r.contextPanelWidth)) p.contextPanelWidth = clampPanelWidth(r.contextPanelWidth);
   if (typeof r.lowBandwidth === 'boolean') p.lowBandwidth = r.lowBandwidth;
   if (r.mode === 'learning' || r.mode === 'working') p.mode = r.mode;
+  if (Array.isArray(r.navClosed)) p.navClosed = r.navClosed.filter((x): x is string => typeof x === 'string').slice(0, 8);
   return p;
 }
 

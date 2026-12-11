@@ -1,4 +1,5 @@
-import { FlaskConical } from 'lucide-react';
+import { ArrowUpRight, FlaskConical } from 'lucide-react';
+import { launchLab } from '../../simlab/launch';
 import { useLab } from '../../lab/LabContext';
 import type { Dashboard } from '../../lab/api';
 import { Badge, Button, Card, EmptyState } from '../../design-system/components/ui';
@@ -11,6 +12,13 @@ export function LabHome({ go }: { go: (to: string) => void }) {
   const [s, reload] = useLabCall<Dashboard>(() => api.dashboard(), [api]);
   return (
     <div className="mx-auto max-w-4xl space-y-4">
+      <section className="flex flex-wrap items-center gap-4 rounded-xl border border-line bg-[#081426] px-6 py-6 text-white">
+        <div className="min-w-0 flex-1">
+          <h2 className="font-display text-[22px] font-semibold">Simulation Lab</h2>
+          <p className="mt-1 max-w-xl text-[14px] text-white/75">Your virtual workplace opens in its own tab, with the workspaces and applications your plan includes. Your progress here comes with you.</p>
+        </div>
+        <Button size="lg" variant="go" icon={ArrowUpRight} onClick={() => launchLab()}>Launch Simulation Lab</Button>
+      </section>
       <Card>
         <p className="text-[13px] text-text-2">
           The Simulation Lab is your practice workplace. Lessons and lectures are in Lecture Materials; each exercise here opens once you complete the lesson that teaches it. Every record is fictional and nothing is sent to real people.

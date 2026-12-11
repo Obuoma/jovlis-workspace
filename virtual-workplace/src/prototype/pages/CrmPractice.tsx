@@ -9,9 +9,9 @@ const stageLabel = (s: Stage) => STAGES.find((x) => x.value === s)?.label ?? s;
 const input = 'h-8 w-full rounded-md border border-line bg-surface px-2 text-[13px] text-text';
 
 /** Practice CRM for exercise crm.contact_types.v1. Every write goes through the server, which re-checks access. */
-export function CrmPractice({ exercise, go }: { exercise: string; go: (to: string) => void }) {
+export function CrmPractice({ exercise, go, initialMode = 'guided' }: { exercise: string; go: (to: string) => void; initialMode?: PracticeMode }) {
   const api = useLab();
-  const [mode, setMode] = useState<PracticeMode>('guided');
+  const [mode, setMode] = useState<PracticeMode>(initialMode);
   const [session, setSession] = useState<Session | null>(null);
   const [lock, setLock] = useState<LabError | null>(null);
   const [contacts, setContacts] = useState<Contact[]>([]);

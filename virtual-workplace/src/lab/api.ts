@@ -40,6 +40,7 @@ export type PracticeMode = 'guided' | 'free' | 'workplace' | 'assessment';
 export interface Check { id: string; label: string; passed: boolean; observed: number }
 
 export interface Dashboard {
+  student_name?: string | null;
   curriculum: { id: string; label: string; state: string; is_test_fixture: boolean } | null;
   entitlements: { programme: string; name: string; max_level: number; level_name: string; source: string }[];
   subscription: { plan: string; plan_name: string; status: string; interval: string; period_end: string } | null;
@@ -61,6 +62,16 @@ export interface LessonSummary {
   lesson_id: string; title: string; programme: string; level: number; module: number; position: number;
   completed: boolean; entitled: boolean; lecture_published: boolean; has_practice: boolean;
 }
+export type LessonState = 'completed' | 'available' | 'locked';
+export interface CurriculumLesson {
+  lesson_id: string; title: string; level: number; module: number; position: number; minutes: number | null;
+  application: string | null; state: LessonState; lock_reason: string | null; prerequisites: { id: string; title: string }[];
+  has_practice: boolean; lecture_published: boolean;
+}
+export interface CurriculumModule { module: number; title: string | null; lessons: CurriculumLesson[] }
+export interface CurriculumLevel { level: number; name: string; hours: number | null; project: string | null; unlocked: boolean; modules: CurriculumModule[] }
+/** Programme → Level → Module → Lesson for one programme, with the student's own state on every lesson. */
+export interface Curriculum { programme: string; enrolled: boolean; max_level: number; levels: CurriculumLevel[]; placeholder_titles: boolean }
 export interface Session { session_id: string; workspace_id: string; exercise: string; title: string; mode: PracticeMode; instructions: { brief: string; steps: string[]; safety: string } }
 export interface Submission { passed: boolean; checks: Check[]; competency: { key: string; name: string; provisional: boolean; newly_achieved: boolean } | null; mode: PracticeMode; note: string | null; session_id: string }
 
@@ -105,6 +116,7 @@ export interface LabApi {
   dashboard(): Promise<Result<Dashboard>>;
   lesson(id: string): Promise<Result<Lesson>>;
   myLessons(): Promise<Result<{ lessons: LessonSummary[] }>>;
+  curriculum(programme: string): Promise<Result<Curriculum>>;
   completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>>;
   featureDecisions(features: string[]): Promise<Record<string, Decision>>;
   startPractice(exercise: string, mode: PracticeMode): Promise<Result<Session>>;
