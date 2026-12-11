@@ -1,30 +1,38 @@
-# Architecture
+# JOVLIS architecture
 
-## Shape
+Labels: **[built-dev]** implemented and tested on the dev project; **[written]** code exists, not tested
+against the real service; **[native]** existing GoHighLevel feature (verified from HighLevel docs or API);
+**[proposed]** design only.
 
 ```
-Browser (portal /lab, React)            Supabase (one project per environment)
-  LabApi interface  ── HTTPS RPC ──▶   public.lab_*  (SECURITY DEFINER, search_path='')
-  ├─ SupabaseLabApi (real)                 │  every call: auth.uid() → lab_private.gate(...)
-  └─ MockLabApi (offline/tests)            ▼
-                                       lab_private  (authorize, entitlements, validators, billing)
-                                       lab_registry (curriculum, apps, features, plans)
-                                       lab          (student data, events, audit)
+                     ┌──────────── Student browser ─────────────┐
+                     │ Portal (Next.js, source not located)      │
+                     │  └ /lab: virtual-workplace UI  [built-dev] │
+                     └───────┬───────────────────────┬──────────┘
+                    Supabase JWT                 link to client portal
+                             ▼                         ▼
+┌──────────────── Supabase (prod: read-only; dev: lab) ───────────────┐   ┌──── GoHighLevel ─────────┐
+│ Auth (single login)                                                  │   │ Contacts, tags  [native] │
+│ lab_* RPCs: entitlements, curriculum, lab, progress   [built-dev]   │   │ Workflows:               │
+│ Credentials, community, lesson review              [built-dev]      │   │  Issue Certificate/Badge │
+│ Lecture storage (private buckets) + access log      [built-dev]     │   │  Grant/Revoke Group      │
+│ integration_event_outbox ──▶ ghl-worker fn [written] ──────────────┼──▶│  Webhook action [native] │
+│ integration_webhook_events ◀── ghl-webhook fn [written] ◀──────────┼───│ Communities, client      │
+│ lecture-url fn (signed URLs) [written]                               │   │ portal          [native] │
+│ Billing adapter: mock [built-dev]; provider [proposed]               │   └──────────────────────────┘
+└──────────────────────────────────────────────────────────────────────┘
 ```
 
-- **One identity.** Students use the existing Supabase Auth users. There is no second login system.
-- **Server decides access.** The browser only renders `{ ok, error: { reason, message } }` envelopes. Hiding a button is never the control.
-- **Not exposed to the Data API.** The `lab_registry`, `lab` and `lab_private` schemas are not in the exposed schema list. RLS is enabled with no policies, so direct table access is denied by default.
-- **Denials are recorded.** Protected RPCs return an error envelope rather than raising, so the audit row written by `gate` is committed.
-- **Events.** Every state change emits a `lab.domain_events` row (lesson.completed, practice.started/submitted/reset, contact.created/updated, competency.achieved, billing.*). Validators read events, for example "a lifecycle stage actually changed".
-- **Curriculum versions.** Students only see the single `published` version. Imported content stays `draft` until it is reviewed. Dev has a separate published **test fixture** flagged `is_test_fixture`.
+| Concern | System of record |
+|---|---|
+| Login, identity | Supabase Auth |
+| Entitlements, plans | Supabase (from payment provider webhooks; mock today) |
+| Curriculum, progress, assessments, competencies | Supabase |
+| Credential eligibility and record | Supabase |
+| Credential issuing and display | GHL native workflow actions |
+| Community | GHL Communities (not rebuilt) |
+| Student communications | GHL (never sent from the Simulation Lab) |
+| Lectures | Supabase Storage (not duplicated into GHL courses) |
 
-## Frontend
-
-`virtual-workplace/` is Vite + React + TypeScript + Tailwind 4. It contains a hash router and an app shell (sidebar, top bar, right context panel, Ctrl/Cmd+K palette), with pages for the dashboard, lab home, lesson, CRM practice, the 39-app catalogue and the design gallery. `createLabApi()` uses Supabase when `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are set, and the offline mock otherwise.
-
-The production target is the existing portal (Next.js, source not yet located). The plan is to move the `design-system` and `lab` folders into the portal as a route group, not to run a separate app. See ADR 0003.
-
-## Decisions
-
-See `adr/`.
+Details: SIMULATION_LAB_ARCHITECTURE.md, GHL_INTEGRATION.md, CREDENTIAL_ARCHITECTURE.md,
+COMMUNITY_INTEGRATION.md, LECTURE_PUBLISHING_ENGINE.md, SUBSCRIPTION_ARCHITECTURE.md, SECURITY_ARCHITECTURE.md.

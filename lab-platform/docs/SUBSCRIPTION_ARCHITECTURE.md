@@ -1,4 +1,6 @@
-# Payment architecture
+# Subscription architecture
+
+Provider comparison: PAYMENT_PROVIDER_AUDIT.md. Subscription status is also mirrored to GoHighLevel as a contact tag (proposed; see STUDENT_IDENTITY_MAPPING.md); GHL never decides access.
 
 Status: **mock adapter implemented and tested in dev. No provider chosen yet (awaiting Joy's decision).** No checkout links, products or live configuration were changed.
 

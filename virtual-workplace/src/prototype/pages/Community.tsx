@@ -6,7 +6,8 @@ import { ErrorNotice, Skeleton, useLabCall } from './common';
 
 const STATUS: Record<MembershipStatus, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }> = {
   not_member: { label: 'Not included', tone: 'neutral' },
-  pending: { label: 'Access being set up', tone: 'warning' },
+  pending_grant: { label: 'Access being set up', tone: 'warning' },
+  pending_revoke: { label: 'Access ending', tone: 'neutral' },
   active: { label: 'Member', tone: 'success' },
   revoked: { label: 'Access ended', tone: 'neutral' },
   failed: { label: 'Setup delayed', tone: 'danger' },

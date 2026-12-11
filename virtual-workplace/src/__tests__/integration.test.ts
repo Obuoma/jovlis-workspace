@@ -41,7 +41,7 @@ describe('community (demo E, offline mock)', () => {
   it('grants general and own programme hub only, after delivery', async () => {
     const api = new MockLabApi();
     const before = ok(await api.myCommunities());
-    expect(before.groups.find((g) => g.key === 'hub-cr')?.status).toBe('pending');
+    expect(before.groups.find((g) => g.key === 'hub-cr')?.status).toBe('pending_grant');
     api.deliverMockIntegration();
     const after = ok(await api.myCommunities());
     const st = (k: string) => after.groups.find((g) => g.key === k)?.status;

@@ -1,4 +1,4 @@
-# Feature permissions
+# Feature permission matrix
 
 Each lesson grants one or more feature keys (`app.feature`, 526 in total) through `lesson_permissions`. To use a feature, the student must pass `lab_private.authorize(uid, feature, workspace)`. It checks the rules below in this order and returns the first failure.
 

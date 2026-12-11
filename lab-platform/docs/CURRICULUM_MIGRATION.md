@@ -7,8 +7,14 @@ Source: the 6 JSON files Joy supplied (5 programmes plus shared data). They are 
 3. The SQL was applied to `jovlis-dev`. Result: 625 lessons (125 per programme), 39 applications, 526 features and 25 learning models, with 330 hours per programme.
 4. The version is labelled "Curriculum 2.0-review (imported draft)" and is in state **draft**. It cannot be published until it moves through review and approved, and `lab_admin_set_curriculum_state` refuses to skip states.
 
+## Permanent lesson identity (integration migration)
+- `lab_registry.lesson_identities`: every lesson gets a permanent `lesson_uuid` = UUIDv5(fixed namespace, legacy lesson id). It never changes.
+- The legacy lesson id stays the key for progress, permissions and URLs. Nothing was renamed.
+- `display_code` (for example `AI-M24-L1`) and `sort_order` follow the lesson's actual placement and are presentation only, so they can be corrected without touching identity.
+- `review_status` per lesson with an append-only `lab.lesson_reviews` history. Automated review can never approve, publish or archive (enforced by a check constraint and tested).
+
 ## Known data issues (kept as supplied, not "fixed")
-- 35 Business Automation & AI lesson ids carry a module number that differs from their position (for example `automation-ai-m21-l1` sits in module 19). The ids and the order were kept. A reviewer should confirm which is right.
+- 35 Business Automation & AI lesson ids carry a module number that differs from their position (for example `automation-ai-m21-l1` sits in module 19). The ids and the order were kept; display codes now follow placement. The full audit, a corrections file (35 entries, 10 needing academic confirmation) and a reversible display-code migration are in the private project files, not this public repo.
 - Every lesson is flagged as not yet editorially reviewed. Nothing was published.
 
 ## Legacy mapping

@@ -2,12 +2,14 @@
 
 | # | Item | Blocks | Who |
 |---|---|---|---|
-| 1 | **Portal source code not found.** portal.jovlis.org and student.jovlis.org are Next.js, but neither is in a connected repository. | Mounting the lab inside the portal; production rollout | Joy: share the repository or say who hosts it |
-| 2 | **Payment processor unconfirmed.** GoHighLevel shows 0 transactions. | Real billing (the mock is in place) | Joy: confirm the current processor and choose one (see PAYMENT_ARCHITECTURE) |
-| 3 | **Curriculum not reviewed.** All 625 lessons are flagged. | Publishing any real lesson | Reviewer sign-off, starting with CRM Level 1 |
-| 4 | **AI programme id/module mismatch** in 35 lessons. | Correct module placement for AI | Joy: confirm which is right |
-| 5 | **Dashboard reference images** not received. | Visual fidelity to the intended dashboard | Joy: attach them |
-| 6 | **Official logo files** not in the repository. | Final branding (a placeholder is shown) | Joy: provide SVG or PNG, light and dark |
-| 7 | **3 production security fixes** not approved. | Production hardening | Joy: decide |
-| 8 | **Free plan has 2 projects** and both are used. | Any further projects (for example staging) | Joy: decide on Pro later |
-| 9 | **This build environment cannot reach `*.supabase.co`.** | Browser end-to-end test against dev | Run from a normal network |
+| 1 | **Portal source code not found** (Next.js; host unknown) | Mounting the lab; production rollout | JOVLIS: repository or hosting owner |
+| 2 | **Payment provider not chosen**; USD subscriptions unconfirmed at Paystack and Flutterwave | Real billing (mock in place) | JOVLIS (PAYMENT_PROVIDER_AUDIT.md) |
+| 3 | **Curriculum not academically reviewed**; CRM Level 1 automated review found 3 major and 6 minor issues | Publishing any lesson or lecture | Named academic reviewer |
+| 4 | **Automation & AI placement**: 10 of 35 id corrections need academic confirmation, plus which plan covers former modules 19–20 | Final display codes | JOVLIS academic lead |
+| 5 | **Official logo files** (light and dark) | Final branding; placeholder shown | JOVLIS |
+| 6 | **GHL Private Integration Token** and workflow API / workflow ids | Any live GHL test | JOVLIS (dashboard access) |
+| 7 | **Existing GHL workflows not inspectable** via API | Safe use of tags | Someone with dashboard access |
+| 8 | **3 production security fixes** not approved | Production hardening | JOVLIS |
+| 9 | **Free plan has 2 projects**, both used | Staging environment | JOVLIS (Pro later) |
+| 10 | Build environment cannot reach `*.supabase.co` | Browser end-to-end test against dev | Run from a normal network |
+| 11 | Practical badge competency mapping; certificate pass mark (70% proposed) | Activating badges and certificates | Academic reviewer |

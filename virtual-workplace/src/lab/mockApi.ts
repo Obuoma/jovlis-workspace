@@ -58,7 +58,7 @@ export class MockLabApi implements LabApi {
   events: Ev[] = [];
   audit: { action: string; target: string; detail: unknown }[] = [];
   /** Mock outbox: what would be sent to GoHighLevel. Nothing leaves the browser. */
-  outbox: { id: number; topic: string; status: 'pending' | 'delivered'; payload: Record<string, unknown> }[] = [];
+  outbox: { id: number; topic: string; status: 'pending' | 'sent'; payload: Record<string, unknown> }[] = [];
   badge: { status: CredentialStatus; issued_at: string | null; verification: string } = { status: 'not_eligible', issued_at: null, verification: 'unverified' };
   memberships = new Map<string, MembershipStatus>();
   constructor(public profile: MockProfile = { signedIn: true, active: true, plan: 'starter', programmes: ['CR'] }) {}
@@ -255,8 +255,8 @@ export class MockLabApi implements LabApi {
         : g.rule === 'programme' ? this.maxLevel(g.programme!) > 0
         : false; // alumni needs an issued certificate; none exist in the offline fixture
       const cur = this.memberships.get(g.key) ?? 'not_member';
-      if (want && (cur === 'not_member' || cur === 'revoked')) { this.memberships.set(g.key, 'pending'); this.enqueue('ghl.community.grant', { group: g.key }); }
-      if (!want && (cur === 'active' || cur === 'pending') && g.rule !== 'graduate') { this.memberships.set(g.key, 'revoked'); this.enqueue('ghl.community.revoke', { group: g.key }); }
+      if (want && (cur === 'not_member' || cur === 'revoked')) { this.memberships.set(g.key, 'pending_grant'); this.enqueue('ghl.community.grant', { group: g.key }); }
+      if (!want && (cur === 'active' || cur === 'pending_grant') && g.rule !== 'graduate') { this.memberships.set(g.key, 'revoked'); this.enqueue('ghl.community.revoke', { group: g.key }); }
     }
     const groups: CommunityGroup[] = GROUPS.map((g) => ({ key: g.key, name: g.name, programme: g.programme, status: this.memberships.get(g.key) ?? 'not_member' }));
     return { ok: true, portal_url: null, groups };
@@ -265,7 +265,7 @@ export class MockLabApi implements LabApi {
   /** Stand-in for the GHL worker plus the confirmation webhook (lab_private.mock_ghl_dispatch). */
   deliverMockIntegration(confirm = true) {
     for (const row of this.outbox.filter((r) => r.status === 'pending')) {
-      row.status = 'delivered';
+      row.status = 'sent';
       if (!confirm) continue;
       if (row.topic === 'ghl.credential.issue' && this.badge.status === 'pending_issuance') this.badge = { status: 'issued', issued_at: new Date().toISOString(), verification: 'confirmed_by_webhook' };
       if (row.topic === 'ghl.community.grant') this.memberships.set(String(row.payload.group), 'active');
@@ -278,7 +278,7 @@ export class MockLabApi implements LabApi {
     return {
       ok: true, adapter: 'mock', outbox: count(this.outbox.map((r) => r.status)), dead_letters: [],
       credentials: this.badge.status === 'not_eligible' ? {} : { [this.badge.status]: 1 }, verification_queue: 0,
-      contact_mappings: { total: 1, synced: this.outbox.some((r) => r.status === 'delivered') ? 1 : 0 }, webhooks: {},
+      contact_mappings: { total: 1, synced: this.outbox.some((r) => r.status === 'sent') ? 1 : 0 }, webhooks: {},
     };
   }
 }

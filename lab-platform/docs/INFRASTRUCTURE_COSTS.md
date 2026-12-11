@@ -19,4 +19,4 @@ Production backups, no pausing, and more than 500 MB once lab events grow. **Pro
 Railway, Redis, Cloudflare R2, a paid AI model, and email or SMS providers for the lab. Phase 1 needs none of them.
 
 ## Payment fees
-These are per transaction and depend on the provider. See PAYMENT_ARCHITECTURE.md.
+These are per transaction and depend on the provider. See SUBSCRIPTION_ARCHITECTURE.md.

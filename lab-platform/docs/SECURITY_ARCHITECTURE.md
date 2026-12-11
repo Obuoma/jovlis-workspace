@@ -1,4 +1,6 @@
-# Security
+# Security architecture
+
+GoHighLevel-specific controls: GHL_SECURITY.md. Lecture files: private buckets, ≤ 300 s signed URLs, watermark, access log (LECTURE_PUBLISHING_ENGINE.md). New roles: `academic_reviewer` (only role that can approve lessons and publish lectures) and `integration_admin`.
 
 ## Controls in place (dev, tested)
 - **One authentication system.** Supabase Auth, the same users as the portal. No new login system.

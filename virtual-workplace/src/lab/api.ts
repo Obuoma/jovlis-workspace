@@ -67,7 +67,7 @@ export interface Credential {
   status: CredentialStatus; requirements_met: number; requirements_total: number; issued_at: string | null;
   credential_url: string | null; verification: string; test_fixture: boolean;
 }
-export type MembershipStatus = 'not_member' | 'pending' | 'active' | 'revoked' | 'failed';
+export type MembershipStatus = 'not_member' | 'pending_grant' | 'active' | 'pending_revoke' | 'revoked' | 'failed';
 export interface CommunityGroup { key: string; name: string; programme: string | null; status: MembershipStatus }
 export interface Communities { portal_url: string | null; groups: CommunityGroup[] }
 export interface IntegrationOverview {

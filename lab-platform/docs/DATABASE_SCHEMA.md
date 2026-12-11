@@ -18,3 +18,17 @@ lab_dashboard, lab_lesson, lab_complete_lesson, lab_feature_decisions, lab_start
 - Student rows always carry `user_id`. Every RPC filters by `auth.uid()`, and the suite proves cross-student access fails.
 - Progress, billing history and audit rows are never deleted. Expiry removes access and keeps progress.
 - No lesson is completed except by `lab_complete_lesson`, which the student calls.
+
+## Integration foundation (`20261211170000_integration_foundation.sql`, dev only)
+
+Rollback: `rollback/20261211170000_integration_foundation.down.sql`. Additive: no existing column, row or table removed.
+
+- **Roles:** adds `academic_reviewer` and `integration_admin`.
+- **Lesson identity:** `lab_registry.lesson_identities` (625); `lessons` gains `lesson_uuid`, `display_code`, `sort_order`, `review_status` (9 states). `lab.lesson_reviews` append-only history.
+- **Credentials:** `lab_registry.credential_templates` (45), `credential_requirements`; `lab.student_credentials`, `credential_issuance_events`, `credential_sync_logs`.
+- **GHL identity:** `lab.ghl_contact_mappings`.
+- **Community:** `lab_registry.community_groups` (10), `lab.community_memberships`.
+- **Integration:** `lab.integration_event_outbox`, `lab.integration_webhook_events`.
+- **Lectures:** `lab_registry.lecture_documents`, `lab.lecture_reading_state`, `lab.lecture_notes`, `lab.lecture_access_log`; private buckets `lecture-pdfs`, `lecture-sources`.
+- **New RPCs:** lab_review_lesson, lab_my_credentials, lab_my_communities, lab_lecture_open, lab_lecture_save_state, lab_lecture_add_note, lab_admin_integration_overview, lab_admin_verify_credential, lab_admin_revoke_credential, lab_admin_register_lecture, lab_admin_set_lecture_status.
+- RLS enabled on every new table with no policies (tested).

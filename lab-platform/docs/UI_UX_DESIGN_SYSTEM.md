@@ -1,4 +1,4 @@
-# Design system
+# UI/UX design system
 
 Code: `virtual-workplace/src/styles/tokens.css`, `app.css`, `src/design-system/**`. To see it, open the in-app gallery (`#/design-system`, or "Open design system gallery" in Ctrl/Cmd+K).
 
@@ -9,11 +9,28 @@ Code: `virtual-workplace/src/styles/tokens.css`, `app.css`, `src/design-system/*
   - It is applied before first paint, so there is no flash on load.
   - Switching theme changes one `data-theme` attribute. It does not reload the page or lose work.
 - **Colour tokens**
-  - bg, sidebar, surface, surface-2, elevated, hover, border, text, text-2, muted, brand (#B5FA48), accent, success, warning, danger and info.
+  - bg, sidebar, surface, surface-2, elevated, hover, border, text, text-2, muted, brand, gold, brand-green, navy, accent, success, warning, danger and info.
   - Each token has light and dark values.
-  - Brand green is a fill colour only. Text on light surfaces uses `--brand-text`.
+- **Official brand palette** (directive section 15, applied 11 Dec 2026)
+
+  | Token | Colour | Use | Contrast checked |
+  |---|---|---|---|
+  | Midnight Navy | #081426 | dark sidebar, text, ink on gold/green | 17.6:1 with Porcelain |
+  | Obsidian | #090E17 | dark background | |
+  | Royal Blue (`--brand`) | #0054C7 | primary buttons, active nav, links on light | white on blue 6.79:1; blue on Porcelain 6.49:1 |
+  | Signature Gold (`--gold`) | #FFC400 | achievements, issued credentials | navy on gold 11.55:1 |
+  | Brand Green (`--brand-green`) | #39D000 | completion, community (fill only on light) | navy on green 8.96:1; green on white only 2.06:1 |
+  | Porcelain | #F8FAFC | light background | |
+  | Slate | #182536 | dark surface-2 | |
+  | Secondary text | #94A3B8 | dark secondary text | 6.04:1 on Slate |
+
+  Accessibility-derived shades, used only where the brand colour fails AA as text: `--brand-text` #5B9BFF in
+  dark mode (Royal Blue on Obsidian is 2.85:1), `--gold-text` #7A5600 and `--green-text` #2F7D00 on light
+  surfaces. These are not new brand colours.
+- **Logo.** The official logo (blue and gold emblem, gold star, open book, green school name) is used unaltered
+  and is never redrawn. The master files have not been supplied, so the shell shows a labelled placeholder.
 - **Workspace accents**
-  - VA #38BDF8, Sales #B5FA48, DM #A78BFA, CRM #2DD4BF, AI #FBBF24.
+  - VA #38BDF8, Sales #B5FA48, DM #A78BFA, CRM #2DD4BF, AI #FBBF24 (unchanged by the brand palette).
   - Each accent has a darker text variant that passes AA on light surfaces.
 - **Type**
   - Inter for UI.
@@ -48,3 +65,9 @@ The sidebar shows a placeholder until the **official JOVLIS logo files** (light 
 
 ## Not yet done
 The dashboard reference images mentioned in the brief were never received, so the layout follows the written spec only.
+
+## New pages (11 Dec 2026)
+
+- **Certificates & Badges** (`#/certificates`): grouped by kind, server status only; "Issued" in gold only after confirmation; development fixtures labelled.
+- **Community** (`#/community`): groups and membership state from the server, link to the GHL client portal.
+- **Integration overview** (`#/admin/integrations`, via Ctrl/Cmd+K): outbox, dead letters, verification queue; refused by the server for non-admins.
