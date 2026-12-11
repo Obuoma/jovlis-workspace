@@ -1,3 +1,4 @@
+import { BRAND } from '../brand';
 import {
   LayoutDashboard, GraduationCap, Route, PlayCircle, ClipboardList, ClipboardCheck, BarChart3,
   FlaskConical, AppWindow, ListTodo, Building2, KanbanSquare, MessagesSquare,
@@ -100,19 +101,20 @@ export function Sidebar({ route, go, collapsed, onToggle, footer }: { route: str
 }
 
 /**
- * Text wordmark PLACEHOLDER. The official JOVLIS logo (blue and gold emblem, gold star, open book, green
- * school name) must be used unaltered and must not be redrawn here. Copies are published on the existing
- * sites (portal.jovlis.org/logo.webp and the jovlis.org header image); the master files with light and dark
- * variants have been requested from JOVLIS. Until they arrive this placeholder stays.
+ * Official JOVLIS logo, used unaltered (see design-system/brand.ts). In dark mode it sits on a white
+ * logo plate so the blue lettering stays legible; the logo pixels themselves are never changed.
  */
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <div className="flex items-center gap-2" aria-label="JOVLIS Virtual Workplace">
-      <div aria-hidden className="grid size-7 place-items-center rounded-md border border-dashed border-line text-[10px] font-bold text-text-2" title="Official logo goes here">J</div>
+    <div className="flex items-center gap-2">
+      <span className="grid shrink-0 place-items-center rounded-md dark:bg-white dark:p-0.5">
+        <img src={BRAND.fullColour.src} alt="JOVLIS School of Technology & Digital Careers" width={40} height={40}
+          className="size-10 object-contain" decoding="async" />
+      </span>
       {!compact && (
         <div className="leading-tight">
-          <div className="font-display text-[14px] font-bold tracking-tight">JOVLIS</div>
-          <div className="text-[10.5px] text-text-2">Virtual Workplace</div>
+          <div className="text-[12.5px] font-semibold text-text-1">Virtual Workplace</div>
+          <div className="text-[10.5px] text-text-2">Simulation Lab</div>
         </div>
       )}
     </div>
