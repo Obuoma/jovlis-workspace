@@ -1,0 +1,74 @@
+/*
+ * JOVLIS Virtual Workplace semantic design tokens.
+ * Values from the JOVLIS UI/UX redesign specification (11 Dec 2026).
+ * Components use these variables only; never hard-coded colours.
+ * Added for WCAG AA (see plan section 7): --danger-text and per-programme --prog-*-text.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e8eef4;
+  --brand: #b5fa48;
+  --brand-ink: #0f172a; /* text on a --brand fill */
+  --brand-text: #3f6212; /* green text on light surfaces */
+  --accent: #0f766e;
+  --text: #0f172a;
+  --text-2: #475569;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+  --danger-text: #dc2626;
+  --info: #0369a1;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 12px 32px rgb(15 23 42 / 0.12), 0 0 0 1px var(--border);
+
+  /* Programme accents: fill colour + accessible text colour */
+  --prog-va: #38bdf8;
+  --prog-va-text: #0369a1;
+  --prog-sa: #b5fa48;
+  --prog-sa-text: #3f6212;
+  --prog-dm: #a78bfa;
+  --prog-dm-text: #6d28d9;
+  --prog-cr: #2dd4bf;
+  --prog-cr-text: #0f766e;
+  --prog-ai: #fbbf24;
+  --prog-ai-text: #92400e;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #090e17;
+  --sidebar: #111b2b;
+  --surface: #151e2c;
+  --surface-2: #182536;
+  --surface-elevated: #202d3d;
+  --surface-hover: #243447;
+  --brand: #b5fa48;
+  --brand-ink: #0f172a;
+  --brand-text: #b5fa48;
+  --accent: #2dd4bf;
+  --text: #f5f7fa;
+  --text-2: #94a3b8;
+  --text-muted: #64748b;
+  --border: #26364a;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --danger-text: #f87171;
+  --info: #38bdf8;
+  --shadow-card: none;
+  --shadow-pop: 0 16px 40px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border);
+
+  --prog-va-text: #38bdf8;
+  --prog-sa-text: #b5fa48;
+  --prog-dm-text: #a78bfa;
+  --prog-cr-text: #2dd4bf;
+  --prog-ai-text: #fbbf24;
+}

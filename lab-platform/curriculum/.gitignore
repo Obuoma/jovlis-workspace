@@ -1,0 +1,3 @@
+# Curriculum content is private: never commit it to this public repo.
+*.json
+!package.json
