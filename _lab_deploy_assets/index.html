@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>JOVLIS Simulation Lab — preview</title>
+    <link rel="icon" type="image/webp" href="./brand/jovlis-logo.webp" />
+    <meta name="description" content="JOVLIS Simulation Lab: the virtual workplace. Development preview." />
+    <script>
+      // Apply the saved theme before first paint so there is no flash.
+      (function () {
+        try {
+          var p = localStorage.getItem('jovlis.theme') || 'system';
+          var dark = p === 'dark' || (p === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) { document.documentElement.dataset.theme = 'light'; }
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/lab-GMZ-wT7Z.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/CrmPractice-u_q3OR_P.js">
+    <link rel="stylesheet" crossorigin href="./assets/CrmPractice-BEj8qn3g.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
