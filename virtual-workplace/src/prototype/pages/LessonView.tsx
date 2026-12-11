@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CheckCircle2, Circle, FlaskConical } from 'lucide-react';
+import { CheckCircle2, Circle, FlaskConical, Presentation } from 'lucide-react';
 import { useLab } from '../../lab/LabContext';
 import type { LabError, Lesson } from '../../lab/api';
 import { Badge, Button, Card } from '../../design-system/components/ui';
@@ -7,7 +7,7 @@ import { ErrorNotice, Skeleton, useLabCall } from './common';
 
 /**
  * Lesson page. The student marks a lesson complete themselves: nothing is ever auto-completed.
- * Lecture content itself lives in the portal and is not reproduced here.
+ * The lecture opens in the secure viewer (slide images only, watermarked by the server).
  */
 export function LessonView({ id, go }: { id: string; go: (to: string) => void }) {
   const api = useLab();
@@ -34,7 +34,7 @@ export function LessonView({ id, go }: { id: string; go: (to: string) => void })
           </div>
           {l.completed ? <Badge tone="success" icon={CheckCircle2}>Completed</Badge> : <Badge>Not completed</Badge>}
         </div>
-        <p className="mt-3 text-[13px] text-text-2">Watch the lecture and read the materials in the portal, then mark the lesson complete when you have finished it.</p>
+        <p className="mt-3 text-[13px] text-text-2">View the lecture, then mark the lesson complete when you have finished it.</p>
         {l.prerequisites.length > 0 && (
           <div className="mt-4">
             <div className="mb-1 text-[12px] font-semibold uppercase tracking-wide text-text-2">Before this lesson</div>
@@ -50,6 +50,7 @@ export function LessonView({ id, go }: { id: string; go: (to: string) => void })
         )}
         {err && <div className="mt-3"><ErrorNotice error={err} /></div>}
         <div className="mt-4 flex flex-wrap gap-2">
+          {l.entitled && <Button icon={Presentation} onClick={() => go(`/lab/lecture/${l.lesson_id}`)}>View lecture</Button>}
           {!l.completed && <Button variant="primary" onClick={complete} disabled={busy || !l.entitled || !!blocked}>{busy ? 'Saving…' : 'Mark lesson complete'}</Button>}
           {!l.entitled && <span className="self-center text-[12px] text-text-2">Your plan does not include this lesson.</span>}
           {l.entitled && blocked && !l.completed && <span className="self-center text-[12px] text-text-2">Complete the lesson before this one first.</span>}

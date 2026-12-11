@@ -56,3 +56,9 @@ body {
 .skeleton { background: linear-gradient(90deg, var(--surface-2), var(--surface-hover), var(--surface-2)); background-size: 200% 100%; animation: sk 1.2s infinite linear; border-radius: 6px; }
 @keyframes sk { to { background-position: -200% 0; } }
 .scroll-thin { scrollbar-width: thin; scrollbar-color: var(--border) transparent; }
+
+/* Lecture protection: printing a lecture shows only a notice (a convenience; the real controls are server-side). */
+@media print {
+  .lecture-protected > :not(.lecture-print-note) { display: none !important; }
+  .lecture-protected .lecture-print-note { display: block !important; }
+}

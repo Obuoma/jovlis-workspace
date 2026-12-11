@@ -80,6 +80,21 @@ export interface IntegrationOverview {
   webhooks: Record<string, number>;
 }
 
+/** Personalised watermark text; burned into every slide image on the server. */
+export interface LectureWatermark { copyright: string; licensed_to: string; student_id: string; notice: string }
+/**
+ * What lab_lecture_open returns. There is deliberately no file URL, bucket or path here: slides are
+ * fetched one at a time with lectureSlide(view_session, n), which the server checks on every request.
+ */
+export interface LectureOpen {
+  document_id: string; version: number; view_session: string; session_expires_at: string;
+  slide_count: number; download_allowed: false; watermark: LectureWatermark;
+  last_page: number; bookmarks: number[]; notes: { id: string; page: number; body: string }[];
+  exercises: { key: string; title: string }[];
+}
+/** One slide as an in-memory image (object URL). Revoke it with URL.revokeObjectURL when no longer shown. */
+export type SlideResult = { ok: true; url: string } | { ok: false; error: LabError };
+
 export interface LabApi {
   readonly kind: 'mock' | 'supabase';
   dashboard(): Promise<Result<Dashboard>>;
@@ -95,6 +110,10 @@ export interface LabApi {
   myCredentials(): Promise<Result<{ credentials: Credential[] }>>;
   myCommunities(): Promise<Result<Communities>>;
   integrationOverview(): Promise<Result<IntegrationOverview>>;
+  openLecture(lessonId: string): Promise<Result<LectureOpen>>;
+  lectureSlide(viewSession: string, slide: number, thumb?: boolean): Promise<SlideResult>;
+  saveLectureState(documentId: string, lastPage: number, bookmarks: number[]): Promise<Result<Record<string, never>>>;
+  addLectureNote(documentId: string, page: number, body: string): Promise<Result<{ id: string }>>;
 }
 
 /** Human copy for lock and error reasons (server messages are shown as-is when present). */
@@ -109,6 +128,10 @@ export function reasonTitle(reason: DenyReason): string {
     case 'no_published_curriculum': return 'Curriculum not published';
     case 'not_signed_in': return 'Sign in needed';
     case 'forbidden': return 'Not available to your account';
+    case 'no_lecture': return 'Lecture not published yet';
+    case 'not_entitled': return 'Not included in your plan';
+    case 'session_expired': case 'session_revoked': case 'invalid_session': return 'Viewing session ended';
+    case 'rate_limited': return 'Slow down';
     default: return 'Locked';
   }
 }

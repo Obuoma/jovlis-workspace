@@ -4,7 +4,7 @@
  * PLACEHOLDER fixture. Lesson titles here are deliberately generic: real titles come only from
  * the curriculum in the database, never from this public repository.
  */
-import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, Lesson, MembershipStatus, PracticeMode, Result, Session, Stage, Submission } from './api';
+import type { Check, Communities, CommunityGroup, Contact, Credential, CredentialStatus, Dashboard, Decision, IntegrationOverview, LabApi, LabError, LectureOpen, LectureWatermark, Lesson, MembershipStatus, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
 import { PLANS, type PlanCode } from '../prototype/registry';
 
 interface FixtureLesson { id: string; title: string; programme: string; level: number; module: number; position: number; app: string; features: string[]; requires?: string }
@@ -61,6 +61,11 @@ export class MockLabApi implements LabApi {
   outbox: { id: number; topic: string; status: 'pending' | 'sent'; payload: Record<string, unknown> }[] = [];
   badge: { status: CredentialStatus; issued_at: string | null; verification: string } = { status: 'not_eligible', issued_at: null, verification: 'unverified' };
   memberships = new Map<string, MembershipStatus>();
+  /** Lecture viewing: sessions, reading state, notes and a request log, like the lecture tables on the server. */
+  viewSessions = new Map<string, { doc: string; expires: number; revoked: string | null }>();
+  lectureState = new Map<string, { last: number; bookmarks: number[]; notes: { id: string; page: number; body: string }[] }>();
+  slideLog: { at: number; slide: number; granted: boolean; reason?: string }[] = [];
+  slidesPerMinute = 90;
   constructor(public profile: MockProfile = { signedIn: true, active: true, plan: 'starter', programmes: ['CR'] }) {}
 
   private maxLevel(programme: string) {
@@ -281,4 +286,90 @@ export class MockLabApi implements LabApi {
       contact_mappings: { total: 1, synced: this.outbox.some((r) => r.status === 'sent') ? 1 : 0 }, webhooks: {},
     };
   }
+
+  // ------------------------------------------------------------------ lectures (offline prototype)
+  private lectureDoc(lessonId: string) { return `mock-lecture-${lessonId}`; }
+  private watermark(): LectureWatermark {
+    return { copyright: '© JOVLIS School of Technology & Digital Careers', licensed_to: 'Prototype Student', student_id: 'JV-PROTOTYPE', notice: 'Personal educational use only. Unauthorised distribution prohibited.' };
+  }
+  private lectureCheck(lessonId: string): string | null {
+    const l = FIXTURE.find((x) => x.id === lessonId);
+    if (!l) return 'no_lecture';
+    if (!this.profile.signedIn) return 'not_signed_in';
+    if (l.level > this.maxLevel(l.programme)) return 'not_entitled';
+    return null;
+  }
+
+  async openLecture(lessonId: string): Promise<Result<LectureOpen>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    const reason = this.lectureCheck(lessonId);
+    if (reason === 'no_lecture') return fail('no_lecture', 'The lecture for this lesson has not been published yet.');
+    if (reason) return fail(reason, 'Your plan does not include this lecture.');
+    const doc = this.lectureDoc(lessonId);
+    const session = uid();
+    this.viewSessions.set(session, { doc, expires: Date.now() + 30 * 60_000, revoked: null });
+    const st = this.lectureState.get(doc) ?? { last: 1, bookmarks: [], notes: [] };
+    return {
+      ok: true, document_id: doc, version: 1, view_session: session, session_expires_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      slide_count: MOCK_SLIDES, download_allowed: false, watermark: this.watermark(),
+      last_page: st.last, bookmarks: [...st.bookmarks], notes: st.notes.map((n) => ({ ...n })),
+      exercises: lessonId === EXERCISE.lesson ? [{ key: EXERCISE.key, title: EXERCISE.title }] : [],
+    };
+  }
+
+  async lectureSlide(viewSession: string, slide: number, thumb = false): Promise<SlideResult> {
+    const deny = (reason: string, message: string): SlideResult => { this.slideLog.push({ at: Date.now(), slide, granted: false, reason }); return { ok: false, error: { reason, message } }; };
+    const s = this.viewSessions.get(viewSession);
+    if (!s) return deny('invalid_session', 'Your viewing session ended. Reopen the lecture to continue.');
+    if (s.revoked) return deny('session_revoked', 'Your viewing session ended. Reopen the lecture to continue.');
+    if (s.expires < Date.now()) return deny('session_expired', 'Your viewing session ended. Reopen the lecture to continue.');
+    const reason = this.lectureCheck(s.doc.replace('mock-lecture-', ''));
+    if (reason) { s.revoked = reason; return deny(reason, 'Your plan no longer includes this lecture.'); }
+    if (!Number.isInteger(slide) || slide < 1 || slide > MOCK_SLIDES) return deny('no_such_slide', 'That slide does not exist.');
+    if (this.slideLog.filter((r) => r.granted && r.at > Date.now() - 60_000).length >= this.slidesPerMinute) return deny('rate_limited', 'Slides are being requested too quickly. Wait a moment and try again.');
+    this.slideLog.push({ at: Date.now(), slide, granted: true });
+    return { ok: true, url: mockSlide(slide, MOCK_SLIDES, this.watermark(), thumb) };
+  }
+
+  async saveLectureState(documentId: string, lastPage: number, bookmarks: number[]): Promise<Result<Record<string, never>>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    const st = this.lectureState.get(documentId) ?? { last: 1, bookmarks: [], notes: [] };
+    this.lectureState.set(documentId, { ...st, last: Math.max(1, lastPage), bookmarks: [...new Set(bookmarks)].sort((a, b) => a - b) });
+    return { ok: true } as Result<Record<string, never>>;
+  }
+
+  async addLectureNote(documentId: string, page: number, body: string): Promise<Result<{ id: string }>> {
+    if (!this.profile.signedIn) return fail('not_signed_in', 'Sign in first.');
+    if (!body.trim() || body.length > 4000) return fail('invalid_note', 'Notes must be 1 to 4,000 characters.', { field: 'body' });
+    const st = this.lectureState.get(documentId) ?? { last: 1, bookmarks: [], notes: [] };
+    const id = uid();
+    st.notes.push({ id, page, body: body.trim() });
+    this.lectureState.set(documentId, st);
+    return { ok: true, id };
+  }
+}
+
+const MOCK_SLIDES = 8;
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+/**
+ * Offline stand-in for a server-rendered slide: a synthetic SVG with the same watermark layout the
+ * lecture-slide function burns into real slides. It contains no curriculum content.
+ */
+export function mockSlide(n: number, total: number, w: LectureWatermark, thumb = false): string {
+  const line = esc(`LICENSED TO ${w.licensed_to.toUpperCase()} | ${w.student_id}`);
+  const rows = [150, 300, 450].map((y) => `<text x="640" y="${y}" text-anchor="middle" font-size="18" fill="#081426" fill-opacity="0.13">${line}</text>`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720" font-family="Arial, sans-serif">`
+    + `<rect width="1280" height="720" fill="#ffffff"/><rect width="1280" height="10" fill="#0054C7"/>`
+    + `<text x="80" y="150" font-size="44" font-weight="700" fill="#081426">Synthetic slide ${n} of ${total}</text>`
+    + `<text x="80" y="205" font-size="24" fill="#3d4a63">Offline prototype only: this is not curriculum content.</text>`
+    + `<rect x="80" y="260" width="520" height="22" rx="6" fill="#e6eefb"/><rect x="80" y="300" width="440" height="22" rx="6" fill="#e6eefb"/><rect x="80" y="340" width="480" height="22" rx="6" fill="#e6eefb"/>`
+    + `<rect x="700" y="250" width="500" height="250" rx="16" fill="#f4f7fd" stroke="#d6e1f5"/>`
+    + rows
+    + `<rect y="610" width="1280" height="110" fill="#081426" fill-opacity="0.78"/>`
+    + `<text x="40" y="645" font-size="20" fill="#ffffff">${esc(w.copyright)}</text>`
+    + `<text x="40" y="675" font-size="20" fill="#ffffff">${esc(`Licensed to: ${w.licensed_to} | Student ID: ${w.student_id}`)}</text>`
+    + `<text x="40" y="705" font-size="20" fill="#FFC400">${esc(w.notice)}</text>`
+    + `</svg>`;
+  void thumb;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }

@@ -5,6 +5,7 @@ import { useLab } from './lab/LabContext';
 import { Dashboard } from './prototype/pages/Dashboard';
 import { LabHome } from './prototype/pages/LabHome';
 import { LessonView } from './prototype/pages/LessonView';
+import { LectureViewer } from './prototype/pages/LectureViewer';
 import { CrmPractice } from './prototype/pages/CrmPractice';
 import { Catalogue } from './prototype/pages/Catalogue';
 import { DesignGallery } from './prototype/pages/DesignGallery';
@@ -23,6 +24,7 @@ export function App() {
   if (route === '/dashboard') page = <Dashboard go={go} />;
   else if (route === '/lab') page = <LabHome go={go} />;
   else if (route.startsWith('/lab/lesson/')) { title = 'Lesson'; page = <LessonView id={decodeURIComponent(route.slice(12))} go={go} />; }
+  else if (route.startsWith('/lab/lecture/')) { title = 'Lecture'; page = <LectureViewer lessonId={decodeURIComponent(route.slice(13))} go={go} />; }
   else if (route.startsWith('/lab/practice/')) { title = 'CRM practice'; page = <CrmPractice exercise={decodeURIComponent(route.slice(14))} go={go} />; }
   else if (route === '/catalogue') page = <Catalogue />;
   else if (route === '/certificates') page = <Achievements />;

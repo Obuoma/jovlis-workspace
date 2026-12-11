@@ -3,7 +3,7 @@
  * Configure with VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY (publishable key only;
  * never a service-role key). Authentication reuses the portal's existing Supabase Auth users.
  */
-import type { Communities, Contact, Credential, Dashboard, Decision, IntegrationOverview, LabApi, Lesson, PracticeMode, Result, Session, Stage, Submission } from './api';
+import type { Communities, Contact, Credential, Dashboard, Decision, IntegrationOverview, LabApi, LectureOpen, Lesson, PracticeMode, Result, Session, SlideResult, Stage, Submission } from './api';
 
 export class SupabaseLabApi implements LabApi {
   readonly kind = 'supabase' as const;
@@ -45,4 +45,48 @@ export class SupabaseLabApi implements LabApi {
   myCredentials() { return this.rpc<Result<{ credentials: Credential[] }>>('lab_my_credentials'); }
   myCommunities() { return this.rpc<Result<Communities>>('lab_my_communities'); }
   integrationOverview() { return this.rpc<Result<IntegrationOverview>>('lab_admin_integration_overview'); }
+
+  openLecture(lessonId: string) { return this.rpc<Result<LectureOpen>>('lab_lecture_open', { p_lesson_id: lessonId }); }
+  saveLectureState(documentId: string, lastPage: number, bookmarks: number[]) {
+    return this.rpc<Result<Record<string, never>>>('lab_lecture_save_state', { p_document: documentId, p_last_page: lastPage, p_bookmarks: bookmarks });
+  }
+  addLectureNote(documentId: string, page: number, body: string) {
+    return this.rpc<Result<{ id: string }>>('lab_lecture_add_note', { p_document: documentId, p_page: page, p_body: body });
+  }
+
+  /**
+   * Fetches one watermarked slide from the lecture-slide edge function with the student's own token.
+   * The image is kept in memory as an object URL; no storage address ever reaches the browser.
+   */
+  async lectureSlide(viewSession: string, slide: number, thumb = false): Promise<SlideResult> {
+    const token = this.accessToken();
+    if (!token) return { ok: false, error: { reason: 'not_signed_in', message: 'Sign in to view lectures.' } };
+    const q = new URLSearchParams({ s: viewSession, n: String(slide) });
+    if (thumb) q.set('thumb', '1');
+    let res: Response;
+    try {
+      res = await fetch(`${this.url}/functions/v1/lecture-slide?${q}`, {
+        headers: { apikey: this.key, Authorization: `Bearer ${token}` }, cache: 'no-store', credentials: 'omit',
+      });
+    } catch {
+      return { ok: false, error: { reason: 'network', message: 'You appear to be offline. Try again when you are back online.' } };
+    }
+    if (!res.ok) {
+      const reason = ((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'server';
+      return { ok: false, error: { reason, message: slideMessage(reason) } };
+    }
+    return { ok: true, url: URL.createObjectURL(await res.blob()) };
+  }
+}
+
+function slideMessage(reason: string): string {
+  switch (reason) {
+    case 'not_signed_in': return 'Your sign-in has expired. Sign in again.';
+    case 'not_entitled': return 'Your plan no longer includes this lecture.';
+    case 'not_published': return 'This lecture is no longer available.';
+    case 'session_expired': case 'session_revoked': case 'invalid_session': return 'Your viewing session ended. Reopen the lecture to continue.';
+    case 'rate_limited': return 'Slides are being requested too quickly. Wait a moment and try again.';
+    case 'no_such_slide': return 'That slide does not exist.';
+    default: return 'The slide could not be loaded. Try again.';
+  }
 }
