@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Survey</title><meta name="robots" content="noindex"><style>:root{--bg:#090b0e;--bg1:#0f1216;--line:#2f3944;--tx:#eef2f6;--tx2:#aab4c0;--lime:#c6f24e;color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:radial-gradient(900px 500px at 80% -10%,rgba(198,242,78,.13),transparent),var(--bg);color:var(--tx);font:16px/1.6 Inter,system-ui,sans-serif;min-height:100vh}.wrap{max-width:640px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) 16px 40px}h1{font-size:clamp(24px,5vw,34px);margin:10px 0}.box{background:var(--bg1);border:1px solid var(--line);border-radius:16px;padding:22px;margin-top:14px}.muted{color:var(--tx2)}input[type=text],input[type=email],input[type=tel],textarea{width:100%;background:#0b0e12;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font:inherit;margin:8px 0}.btn{background:var(--lime);color:#10150a;border:0;border-radius:10px;padding:12px 22px;font:600 15px inherit;cursor:pointer}.btn.g{background:transparent;color:var(--tx);border:1px solid var(--line)}.btn:disabled{opacity:.5}.opt{display:block;width:100%;text-align:left;background:#0b0e12;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;margin:6px 0;font:inherit;cursor:pointer}.opt.on{border-color:var(--lime);color:var(--lime)}.bar{height:5px;background:var(--line);border-radius:5px;overflow:hidden;margin-bottom:6px}.bar i{display:block;height:100%;background:var(--lime)}.rate{display:flex;gap:8px}.rate .opt{text-align:center;margin:6px 0}.err{color:#ff8a8a;min-height:22px}</style></head><body><div class="wrap"><div id="app" class="muted">Loading...</div></div><script>
+var API='https://chjjobasfphnpvmnoemt.supabase.co/functions/v1/crm-survey',T=new URLSearchParams(location.search).get('t')||'',Q=[],i=0,ans={},D=null;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+var app=document.getElementById('app');
+function start(){document.title=D.name;Q=D.questions||[];if(!Q.length){app.innerHTML='<h1>'+esc(D.name)+'</h1><div class="box muted">This survey has no questions yet.</div>';return}step()}
+function step(){var q=Q[i],v=ans[q.id]||'',h='<div class="bar"><i style="width:'+Math.round(i/Q.length*100)+'%"></i></div><div class="muted" style="font-size:13px">'+(i+1)+' of '+Q.length+'</div>';
+ if(i===0)h='<h1>'+esc(D.name)+'</h1>'+(D.description?'<p class="muted">'+esc(D.description)+'</p>':'')+h;
+ h+='<div class="box"><div style="font-weight:600;font-size:18px">'+esc(q.label)+(q.required?' <span class="muted">*</span>':'')+'</div>';
+ if(q.type==='long')h+='<textarea id="in" rows="4" maxlength="2000">'+esc(v)+'</textarea>';
+ else if(q.type==='choice')h+=(q.options||[]).map(function(o){return '<button type="button" class="opt'+(v===o?' on':'')+'" data-v="'+esc(o)+'">'+esc(o)+'</button>'}).join('');
+ else if(q.type==='rating')h+='<div class="rate">'+[1,2,3,4,5].map(function(n){return '<button type="button" class="opt'+(v==String(n)?' on':'')+'" data-v="'+n+'" style="flex:1">'+n+'</button>'}).join('')+'</div>';
+ else h+='<input id="in" type="'+(q.type==='email'?'email':q.type==='phone'?'tel':'text')+'" maxlength="500" value="'+esc(v)+'" autocomplete="'+(q.type==='email'?'email':q.type==='phone'?'tel':'off')+'">';
+ h+='<div class="err" id="er"></div><div style="display:flex;gap:8px;justify-content:space-between">'+(i>0?'<button class="btn g" id="bk">Back</button>':'<span></span>')+'<button class="btn" id="nx">'+(i===Q.length-1?'Submit':'Next')+'</button></div></div>';
+ app.innerHTML=h;var inp=document.getElementById('in');if(inp)inp.focus();
+ app.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){ans[q.id]=b.dataset.v;app.querySelectorAll('[data-v]').forEach(function(x){x.classList.toggle('on',x===b)})}});
+ if(inp)inp.addEventListener('keydown',function(e){if(e.key==='Enter'&&q.type!=='long'){e.preventDefault();nx()}});
+ var bk=document.getElementById('bk');if(bk)bk.onclick=function(){grab();i--;step()};document.getElementById('nx').onclick=nx;
+ function grab(){var el=document.getElementById('in');if(el)ans[q.id]=el.value.trim()}
+ function nx(){grab();var a=(ans[q.id]||'').trim(),er=document.getElementById('er');if(q.required&&!a){er.textContent='Please answer this one.';return}
+  if(a&&q.type==='email'&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a)){er.textContent='Enter a valid email address.';return}
+  if(i<Q.length-1){i++;step();return}send()}}
+function send(){var b=document.getElementById('nx');b.disabled=true;
+ fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({t:T,answers:ans})}).then(function(r){return r.json()}).then(function(r){
+  if(r.ok)app.innerHTML='<div class="bar"><i style="width:100%"></i></div><div class="box"><h1 style="margin-top:0">Thank you</h1><p class="muted">'+esc(D.thanks||'Your answers were sent.')+'</p></div>';
+  else{b.disabled=false;document.getElementById('er').textContent='Could not send. Check your answers and try again.'}}).catch(function(){b.disabled=false;document.getElementById('er').textContent='Network problem. Try again.'})}
+if(!/^[0-9a-f]{20,64}$/.test(T))app.textContent='This survey link is not valid.';
+else fetch(API+'?t='+encodeURIComponent(T)).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){D=d;start()}).catch(function(){app.textContent='This survey is not available.'});
+</script></body></html>
