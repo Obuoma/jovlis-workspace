@@ -161,6 +161,7 @@ function TopNav({ preview, level, dash, onProgramme, assistant, onAssistant }: {
   preview: LabPreview; level: number; dash: Dashboard | null; onProgramme: (c: ProgrammeCode) => void; assistant: boolean; onAssistant: () => void;
 }) {
   const { prefs, setPref } = usePreferences();
+  const api = useLab();
   const dark = prefs.theme === 'dark' || (prefs.theme === 'system' && document.documentElement.dataset.theme === 'dark');
   const p = progOf(preview.programme);
   const ws = WORKSPACES[preview.programme];
@@ -204,6 +205,14 @@ function TopNav({ preview, level, dash, onProgramme, assistant, onAssistant }: {
       <a href={PORTAL_URL} target="_blank" rel="noopener" className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-line px-3 text-[13px] font-medium hover:bg-hover">
         <span className="hidden xl:inline">Return to Student Portal</span><span className="hidden sm:inline xl:hidden">Student Portal</span><span className="sm:hidden">Portal</span><ArrowUpRight size={14} aria-hidden />
       </a>
+      {api.kind === 'supabase' && (
+        <button
+          onClick={() => { sessionStorage.removeItem('jovlis.access_token'); window.location.reload(); }}
+          className="hidden h-9 shrink-0 items-center rounded-md border border-line px-3 text-[13px] font-medium hover:bg-hover sm:inline-flex"
+        >
+          Sign out
+        </button>
+      )}
     </header>
   );
 }
