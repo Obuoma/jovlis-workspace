@@ -28,7 +28,21 @@ Result: **51 of 51 passed.**
 - `authenticated_security_definer_function_executable` (WARN, 13 functions): intentional. These are the student RPC surface; each one checks `auth.uid()` and the entitlement engine before acting, which the suite above covers.
 - `auth_leaked_password_protection` (WARN): a project auth setting on dev. Not changed.
 
+## Frontend: `virtual-workplace` (vitest + Testing Library, jsdom)
+
+Result: **12 of 12 passed.** `tsc -b` typecheck passes, and `vite build` passes (JS is 280 kB, 91 kB gzipped).
+
+| File | What it covers |
+|---|---|
+| `preferences.test.ts` | System theme follows the device; panel width clamped to 300–340; bad stored values dropped |
+| `mockJourney.test.ts` | Full 1F journey on the offline API. Lessons in order, no skipping; `.example` email rule; duplicate and stale-edit refusals; submit gives a provisional competency; double submit refused. Lessons are never auto-completed. Free Practice never grants competencies. Inactive, unenrolled and signed-out students are denied. Mastery does not auto-unlock. Reset removes only that attempt |
+| `crmPractice.test.tsx` | Lock reason and "Open lesson" shown before the lesson is done; create → edit stage → submit → "All checks passed" in the UI; validation message for a real-looking email; dashboard shows zeros and the test-fixture notice for a new student, with no invented figures |
+
+The production build was also smoke-tested in headless Chromium, in light and dark themes, across the dashboard, lab, catalogue, design gallery and practice pages. It produced no console errors.
+
+The offline mock follows the same rules as the database. The database suite above is the authority on behaviour.
+
 ## Not yet tested
 
-- Frontend unit and interaction tests (design foundation still being built).
-- End-to-end browser test against dev: this container cannot reach `*.supabase.co` over HTTP.
+- **End-to-end browser test against dev.** This container cannot reach `*.supabase.co` over HTTP, so `SupabaseLabApi` has not been exercised end to end.
+- **Accessibility.** No automated axe audit or screen-reader pass yet.
