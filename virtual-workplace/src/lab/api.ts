@@ -1,0 +1,89 @@
+/**
+ * Client contract for the Simulation Lab RPCs (public.lab_* in Postgres).
+ * Every call returns either { ok: true, ... } or { ok: false, error: { reason, message, ... } }.
+ * The browser never decides access: it renders what the server returns.
+ */
+export type DenyReason =
+  | 'not_signed_in' | 'unknown_feature' | 'no_published_curriculum' | 'subscription_inactive' | 'feature_not_mapped'
+  | 'not_enrolled' | 'level_too_low' | 'lesson_incomplete' | 'competency_missing' | 'workspace_forbidden'
+  | 'not_found' | 'not_entitled' | 'prerequisites_missing' | 'invalid_mode' | 'session_forbidden' | 'session_closed'
+  | 'storage_limit' | 'invalid_email' | 'missing_name' | 'invalid_stage' | 'duplicate_email' | 'version_conflict'
+  | 'notes_too_long' | 'locked' | 'network' | string;
+
+export interface LabError {
+  reason: DenyReason;
+  message: string;
+  field?: string;
+  required_lesson?: { id: string; title: string; level: number; module: number; position: number };
+  required_level?: number;
+  upgrade_plan?: string;
+  missing?: string[];
+  current_version?: number;
+}
+export type Result<T> = ({ ok: true } & T) | { ok: false; error: LabError };
+
+export type Decision = { allowed: true; unlocked_by?: string } | ({ allowed: false } & LabError);
+
+export type Stage = 'lead' | 'prospect' | 'customer' | 'former_customer';
+export const STAGES: { value: Stage; label: string }[] = [
+  { value: 'lead', label: 'Lead' },
+  { value: 'prospect', label: 'Prospect' },
+  { value: 'customer', label: 'Customer' },
+  { value: 'former_customer', label: 'Former customer' },
+];
+
+export interface Contact {
+  id: string; first_name: string; last_name: string; email: string; lifecycle_stage: Stage;
+  source: string | null; notes: string | null; version: number; created_at: string; updated_at: string; session_id: string | null;
+}
+export type PracticeMode = 'guided' | 'free' | 'workplace' | 'assessment';
+export interface Check { id: string; label: string; passed: boolean; observed: number }
+
+export interface Dashboard {
+  curriculum: { id: string; label: string; state: string; is_test_fixture: boolean } | null;
+  entitlements: { programme: string; name: string; max_level: number; level_name: string; source: string }[];
+  subscription: { plan: string; plan_name: string; status: string; interval: string; period_end: string } | null;
+  progress: { programme: string; level: number; completed: number; total: number }[];
+  completed_lessons: string[];
+  competencies: { key: string; name: string; provisional: boolean; achieved_at: string }[];
+  practice: { total: number; submitted: number; passed: number };
+  recent_activity: { type: string; at: string; payload: Record<string, unknown> }[];
+  exercises: { key: string; title: string; lesson_id: string; app: string; decision: Decision }[];
+}
+export interface Lesson {
+  lesson_id: string; title: string; programme: string; level: number; module: number; position: number; application: string;
+  completed: boolean; entitled: boolean;
+  prerequisites: { id: string; title: string; completed: boolean }[];
+  exercises: { key: string; title: string }[];
+}
+export interface Session { session_id: string; workspace_id: string; exercise: string; title: string; mode: PracticeMode; instructions: { brief: string; steps: string[]; safety: string } }
+export interface Submission { passed: boolean; checks: Check[]; competency: { key: string; name: string; provisional: boolean; newly_achieved: boolean } | null; mode: PracticeMode; note: string | null; session_id: string }
+
+export interface LabApi {
+  readonly kind: 'mock' | 'supabase';
+  dashboard(): Promise<Result<Dashboard>>;
+  lesson(id: string): Promise<Result<Lesson>>;
+  completeLesson(id: string): Promise<Result<{ lesson_id: string; completed: true }>>;
+  featureDecisions(features: string[]): Promise<Record<string, Decision>>;
+  startPractice(exercise: string, mode: PracticeMode): Promise<Result<Session>>;
+  createContact(session: string, c: { first: string; last: string; email: string; stage: Stage; source?: string; requestId?: string }): Promise<Result<{ contact: Contact }>>;
+  updateContact(id: string, expectedVersion: number, patch: { stage?: Stage; notes?: string; first?: string; last?: string }): Promise<Result<{ contact: Contact }>>;
+  listContacts(session?: string): Promise<Result<{ contacts: Contact[] }>>;
+  submitPractice(session: string): Promise<Result<Submission>>;
+  resetPractice(session: string): Promise<Result<{ removed_contacts: number }>>;
+}
+
+/** Human copy for lock and error reasons (server messages are shown as-is when present). */
+export function reasonTitle(reason: DenyReason): string {
+  switch (reason) {
+    case 'subscription_inactive': return 'Subscription inactive';
+    case 'not_enrolled': return 'Not in your programme';
+    case 'level_too_low': return 'Opens at a higher level';
+    case 'lesson_incomplete': return 'Complete a lesson first';
+    case 'competency_missing': return 'Competency needed';
+    case 'feature_not_mapped': return 'Not available yet';
+    case 'no_published_curriculum': return 'Curriculum not published';
+    case 'not_signed_in': return 'Sign in needed';
+    default: return 'Locked';
+  }
+}

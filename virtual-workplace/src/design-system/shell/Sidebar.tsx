@@ -13,17 +13,17 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     { label: 'My Programmes', to: '/programmes', icon: GraduationCap },
     { label: 'Learning Path', to: '/learning', icon: Route },
     { label: 'Lecture Materials', to: '/lectures', icon: PlayCircle },
-    { label: 'Assignments', to: '/assignments', icon: ClipboardList, count: 3, countLabel: 'pending assignments' },
+    { label: 'Assignments', to: '/assignments', icon: ClipboardList },
     { label: 'Assessments', to: '/assessments', icon: ClipboardCheck },
     { label: 'Progress & Reports', to: '/progress', icon: BarChart3 },
   ] },
   { section: 'Workplace', items: [
     { label: 'Simulation Lab', to: '/lab', icon: FlaskConical },
     { label: 'My Applications', to: '/catalogue', icon: AppWindow },
-    { label: 'Workplace Tasks', to: '/tasks', icon: ListTodo, count: 2, countLabel: 'open tasks' },
+    { label: 'Workplace Tasks', to: '/tasks', icon: ListTodo },
     { label: 'Virtual Companies', to: '/companies', icon: Building2 },
     { label: 'Projects', to: '/projects', icon: KanbanSquare },
-    { label: 'Team Communication', to: '/team', icon: MessagesSquare, count: 1, countLabel: 'unread messages' },
+    { label: 'Team Communication', to: '/team', icon: MessagesSquare },
   ] },
   { section: 'Career Development', items: [
     { label: 'Portfolio', to: '/portfolio', icon: FolderKanban },
@@ -34,7 +34,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   { section: 'Support', items: [
     { label: 'JOVLIS AI Assistant', to: '/assistant', icon: Bot },
     { label: 'Help Centre', to: '/help', icon: LifeBuoy },
-    { label: 'Settings', to: '/library', icon: Settings },
+    { label: 'Settings', to: '/settings', icon: Settings },
   ] },
 ];
 
