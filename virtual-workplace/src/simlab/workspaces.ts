@@ -85,6 +85,7 @@ export const WORKSPACES: Record<ProgrammeCode, Workspace> = {
       app('va.meetings', 'JOVLIS Meetings', 'Meeting rooms, agendas and minutes.', Video, 3),
       app('va.travel', 'JOVLIS Travel Desk', 'Itineraries and bookings with fictional suppliers.', Plane, 3),
       app('va.finance', 'JOVLIS Finance', 'Expenses, invoices and petty cash.', Wallet, 4),
+      app('va.vault', 'JOVLIS Credential Vault', 'Fictional secret manager: references, scopes, expiry, rotation, revocation and audit log.', ShieldCheck, 1, { stages: M1, open: '/app/vault', note: 'Fictional credentials only: no secret value is ever stored. Workflow steps use vault references; raw keys are refused. Create, rotate, revoke, expiry, scopes, environment variable names and audit log.' }),
     ],
     scenario: { title: 'Schedule a meeting for an executive', steps: ['Review the executive\'s email request', 'Check calendar availability', 'Schedule the meeting', 'Create an agenda', 'Send an internal confirmation', 'Create follow-up tasks', 'Update the project board'] },
   },

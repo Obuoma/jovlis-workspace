@@ -22,6 +22,8 @@ begin
     values (sub1, s1, 'starter', 'active', 'month', now() - interval '1 day', now() + interval '29 days'),
            (sub2, s2, 'starter', 'active', 'month', now() - interval '1 day', now() + interval '29 days');
     insert into lab.subscription_programmes values (sub1, 'SA'), (sub2, 'SA');
+    -- the recovery scenario is CR Level 2: since Phase 1 the server checks scenario entitlements, so s1 holds one
+    insert into lab.legacy_entitlements (user_id, programme_code, max_level, source) values (s1, 'CR', 2, 'suite-fixture');
 
     -- ------------------------------------------------ privileges
     results := results || jsonb_build_object('name','visitors who are not signed in cannot call any workspace function','pass',

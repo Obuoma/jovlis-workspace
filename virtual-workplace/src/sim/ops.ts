@@ -5,6 +5,9 @@
 import type { Change, Rec, WorkplaceStore } from '../workplace/store';
 import type { Company, Contact, Deal, Lifecycle, Note, Task } from '../workplace/model';
 import { parseCsv } from '../workplace/kit';
+import { importFingerprint } from '../safety/dataset';
+import { phoneKey } from '../safety/guard';
+import type { ImportCheck } from '../workplace/store';
 import { duplicateGroups, EMAIL_RE } from './quality';
 export { duplicateGroups };
 import { simHooks } from './hooks';
@@ -21,10 +24,10 @@ export function guessMapping(header: string[]): Record<string, number> {
   return out;
 }
 
-export interface ImportResult { ok: boolean; created: number; companies: number; skipped: number; reasons: string[]; message: string }
+export interface ImportResult { ok: boolean; created: number; companies: number; skipped: number; reasons: string[]; message: string; dataset?: ImportCheck | null }
 
 /** CSV import: skips invalid syntax and emails already in the CRM, creates companies, keeps unmapped columns as custom fields. */
-export async function importCsv(ws: WorkplaceStore, text: string, o: { map?: Record<string, number>; customFields?: boolean; owner?: string } = {}): Promise<ImportResult> {
+export async function importCsv(ws: WorkplaceStore, text: string, o: { map?: Record<string, number>; customFields?: boolean; owner?: string; fileName?: string } = {}): Promise<ImportResult> {
   const rows = parseCsv(text).filter((r) => r.some((c) => c.trim()));
   if (rows.length < 2) return { ok: false, created: 0, companies: 0, skipped: 0, reasons: [], message: 'The file has no data rows.' };
   const header = rows[0];
@@ -57,9 +60,15 @@ export async function importCsv(ws: WorkplaceStore, text: string, o: { map?: Rec
     changes.push(ws.draft<Contact>('crm', 'contact', { first: get('first'), last: get('last'), email, phone: get('phone'), title: get('title'), company_id, stage: (['lead', 'prospect', 'customer', 'former_customer'].includes(stageRaw) ? stageRaw : 'lead') as Lifecycle, tags: [...new Set(['Imported', ...get('tags').split(/[;|]/).map((x) => x.trim()).filter(Boolean)])], custom, source: 'CSV import', owner: o.owner ?? 'You' }));
   }
   const created = changes.filter((c) => c.kind === 'contact').length;
+  // import history in the approved dataset registry (the guard checks the row data itself on save)
+  const body = rows.slice(1);
+  const emails = body.map((r) => (map.email !== undefined ? (r[map.email] ?? '').trim() : '')).filter(Boolean);
+  const phones = map.phone !== undefined ? body.map((r) => (r[map.phone!] ?? '').trim()).filter(Boolean) : [];
+  const chk = await ws.backend.datasetImport(ws.workspace.id, o.fileName ?? 'import.csv', await importFingerprint(emails, phones), emails, [...new Set(phones.map(phoneKey))]).catch(() => null);
+  const dataset = chk && chk.ok ? chk : null;
   const ok = changes.length ? await ws.saveMany(changes, [{ app: 'crm', type: 'crm.imported', summary: `Imported ${created} contacts from CSV (${skipped} skipped)`, payload: { created, skipped, custom_fields: extra.map((x) => x.h) } }]) : true;
   if (ok && created) simHooks.contactsImported?.(created);
-  return { ok, created, companies: newCompanies.size, skipped, reasons, message: ok ? `${created} contact${created === 1 ? '' : 's'} imported${newCompanies.size ? `, ${newCompanies.size} new compan${newCompanies.size === 1 ? 'y' : 'ies'}` : ''}. ${skipped} skipped.` : ws.error?.message ?? 'Import failed.' };
+  return { ok, dataset, created, companies: newCompanies.size, skipped, reasons, message: ok ? `${created} contact${created === 1 ? '' : 's'} imported${newCompanies.size ? `, ${newCompanies.size} new compan${newCompanies.size === 1 ? 'y' : 'ies'}` : ''}. ${skipped} skipped.` : ws.error?.message ?? 'Import failed.' };
 }
 
 const PERSONAL = /@(gmail|yahoo|hotmail|outlook|mailbox|icloud)\./i;

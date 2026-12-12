@@ -12,6 +12,8 @@
 import type { Change, Rec, WorkplaceStore, ActivityIn, AppKey } from '../workplace/store';
 import { addDays, ME, partsIn, zoned, setClockOffset, escapeHtml, htmlToText, type CalEvent, type Company, type Contact, type Deal, type DriveFile, type Email, type Folder, type Note, type Project, type Task } from '../workplace/model';
 import { hash32, newSeed, rng } from './rng';
+import { resolveCredential, DEFAULT_CREDENTIAL, type VaultCredential } from '../safety/vault';
+import { envOfMode } from '../safety/environments';
 import { generateDataset, NEEDS, normalisePhone, SELLER, verifyAddress } from './world';
 import { lintTemplate, relevanceTo, render, type RenderCtx } from './template';
 import { authStatus, dailyReputationChange, dayOf, evaluateBatch, isSuppressed, mailboxAgeDays, NEW_DOMAIN_REPUTATION, requiredRecords, warmupLimit, type Recipient } from './deliverability';
@@ -111,8 +113,13 @@ export class SimEngine {
     const seed = o.seed?.trim() || newSeed();
     if (t.workspace !== 'continue') {
       const type = o.type ?? (o.mode === 'assessment' ? 'assessment' : 'task');
-      const c = await this.ws.backend.createWorkspace(type, o.title ?? `${t.title}${type === 'assessment' ? ' (assessment)' : ''}`, { programme: t.programme, scenario_key: t.key, seed });
+      const c = await this.ws.backend.createWorkspace(type, o.title ?? `${t.title}${type === 'assessment' ? ' (assessment)' : ''}`, { programme: t.programme, scenario_key: t.key, seed, environment: type === 'assessment' ? 'assessment' : envOfMode(o.mode) });
       if (!c.ok) return { ok: false, message: c.error.message };
+      // the approved dataset is issued and registered by the server before any of its records are saved
+      if (t.starting.dataset) {
+        const d = await this.ws.backend.issueDataset(c.workspace.id!);
+        if (!d.ok) return { ok: false, message: d.error.message };
+      }
       await this.ws.switchWorkspace(c.workspace.id);
     } else if (!this.runs().some((r) => r.data.scenario_key === t.dependsOn)) return { ok: false, message: 'Finish the previous task in this workspace first; this one continues with its records.' };
     const ok = await this.serial(() => this.prepare(t, seed, o.mode));
@@ -125,6 +132,7 @@ export class SimEngine {
     const b = new Batch(this.ws);
     const now = this.now();
     if (!this.clock()) b.add<SimClock>('workplace', 'sim_clock', { offset_ms: 0, started_at: now, log: [] });
+    if (!this.ws.list('credential').length) b.add<VaultCredential>('vault', 'credential', DEFAULT_CREDENTIAL(new Date().toISOString()));
     b.add<ScenarioRun>('workplace', 'scenario_run', { scenario_key: t.key, seed, mode, started_at: now, started_real: new Date().toISOString(), completed_at: null, submitted: false, assessment: null, recovery: null, notes: [] });
     const brief: SimEmail = { folder: 'inbox', thread_id: `brief-${t.key}`, from: { name: 'Folake Adebayo', email: SELLER.manager.email }, to: [ME.email], cc: [], subject: t.brief.subject, body: textToHtml(t.brief.body), at: now, read: false, starred: true, labels: ['Manager'], attachments: [], simulated: true, sim: { brief: t.key } };
     b.add('mail', 'email', brief);
@@ -442,7 +450,7 @@ export class SimEngine {
       createDeal: (id, stage) => { const c = this.ws.get(id)?.data as Contact | undefined; if (!c) return; const p = this.personaFor(c.email)?.data; b.add<Deal>('crm', 'deal', { name: `${this.companyOf(c)?.name ?? c.last} · ${SELLER.product}`, company_id: c.company_id ?? null, contact_id: id, value: p ? Math.max(3600, Math.round(p.employees / 25) * 300 * 12) : 3600, currency: 'USD', stage: stage as Deal['stage'], close_date: addDays(now.slice(0, 10), 45), pipeline: 'New business' }); },
       notify: (id, message) => { const c = this.ws.get(id)?.data as Contact | undefined; b.add<SimEmail>('mail', 'email', { folder: 'inbox', thread_id: `notify-${id}`, from: { name: 'JOVLIS Workflows', email: 'workflows@lumenstack.example' }, to: [ME.email], cc: [], subject: `Workflow notification: ${c ? `${c.first} ${c.last}` : 'contact'}`, body: textToHtml(`${message}\n\nContact: ${c ? `${c.first} ${c.last} <${c.email}>` : id}\nWorkflow: ${wf.name}`), at: now, read: false, starred: false, labels: ['Notification'], attachments: [], simulated: true, sim: { system: 'workflow' } }); },
       queueSend: (run, contactId, templateId, stepId) => queue.push({ run, contactId, templateId, stepId }),
-      webhook: (url, cred) => sandboxWebhook(url, cred),
+      webhook: (url, cred) => sandboxWebhook(url, cred, (ref) => resolveCredential(this.ws.list<VaultCredential>('credential').map((r) => r.data), ref, 'crm.webhooks:write', this.now())),
     };
     const before = exec.errors.length;
     tick(wf, exec, host);

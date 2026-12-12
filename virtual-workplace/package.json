@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "build:grader": "esbuild src/sim/grade.ts --bundle --format=esm --platform=neutral --target=es2022 --minify --legal-comments=none --banner:js=\"// GENERATED from virtual-workplace/src/sim/grade.ts by 'npm run build:grader'. Do not edit.\" --outfile=../lab-platform/supabase/functions/lab-grade/grader.js"
+    "build:grader": "esbuild src/sim/grade.ts --bundle --format=esm --platform=neutral --target=es2022 --minify --legal-comments=none --banner:js=\"// GENERATED from virtual-workplace/src/sim/grade.ts by 'npm run build:grader'. Do not edit.\" --outfile=../lab-platform/supabase/functions/lab-grade/grader.js",
+    "build:dataset": "esbuild src/safety/dataset.ts --bundle --format=esm --platform=neutral --target=es2022 --minify --legal-comments=none --banner:js=\"// GENERATED from virtual-workplace/src/safety/dataset.ts by 'npm run build:dataset'. Do not edit.\" --outfile=../lab-platform/supabase/functions/lab-dataset/dataset.js"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.1",

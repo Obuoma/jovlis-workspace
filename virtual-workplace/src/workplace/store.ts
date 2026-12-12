@@ -11,7 +11,7 @@
  *    student (auth.uid()); the server also decides which apps the student may use.
  *  - LocalBackend: the offline demonstration build. Same contract, kept in this browser's localStorage.
  */
-export type AppKey = 'crm' | 'mail' | 'calendar' | 'documents' | 'drive' | 'projects' | 'sheets' | 'chat' | 'forms' | 'helpdesk' | 'workplace';
+export type AppKey = 'crm' | 'mail' | 'calendar' | 'documents' | 'drive' | 'projects' | 'sheets' | 'chat' | 'forms' | 'helpdesk' | 'workplace' | 'vault';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export interface Rec<T = any> {
@@ -31,16 +31,37 @@ export interface ScenarioResult { started: boolean; meeting_id: string | null; c
 
 /** One isolated business environment. The programme workspace has id null. */
 export type WorkspaceType = 'programme' | 'task' | 'assessment' | 'demo';
-export interface WorkspaceInfo { id: string | null; type: WorkspaceType; title: string; programme?: string | null; scenario_key?: string | null; seed?: string | null; parent_id?: string | null; status: 'active' | 'submitted' | 'archived'; locked: boolean; created_at?: string; records?: number; snapshots?: number }
+export interface WorkspaceInfo { id: string | null; type: WorkspaceType; title: string; environment?: EnvKey; programme?: string | null; scenario_key?: string | null; seed?: string | null; parent_id?: string | null; status: 'active' | 'submitted' | 'archived'; locked: boolean; created_at?: string; records?: number; snapshots?: number }
 export interface SnapshotInfo { id: string; label: string; kind: string; records: number; created_at: string }
 export interface AssessmentRow { id: string; workspace_id: string | null; scenario_key: string; mode: string; score: number; passed: boolean; remediation: boolean; breakdown: Record<string, unknown>; submitted_at: string;
   /** 'server' = graded by the lab-grade Edge Function from the saved records (formal); 'client' = browser-calculated (practice only) */
   graded_by?: 'client' | 'server'; client_score?: number | null; integrity_ok?: boolean }
 export interface ServerGrade { assessment_id: string; locked: boolean; graded_by: 'server'; grader: string; score: number; passed: boolean; remediation: boolean; integrity_ok: boolean; client_score: number | null }
 export interface HistoryRow { version: number; data: unknown; deleted: boolean; changed_at: string }
+// ---------------------------------------------------------------- Phase 1 safety contract
+export type EnvKey = 'learning' | 'simulation' | 'project' | 'assessment';
+export interface EnvInfo { key: EnvKey; name: string; status: 'active' | 'planned'; description: string; allowed: boolean; reason: string; modes: string[];
+  assistance: { assistant: boolean | string; hints: boolean; playbook: boolean; academy: boolean; step_checklist: boolean }; assessment: Record<string, unknown> }
+export interface EnvAccess { admin: boolean; environments: EnvInfo[]; scenarios: Record<string, { allowed: boolean; reason?: string }> }
+export interface DatasetInstance { id: string; dataset: string; title: string; company: string; version: number; fingerprint: string; rows: number; permitted_transformations: string[]; issued_at?: string; imports?: { file: string; rows: number; matched: string; at: string }[] }
+export interface ImportCheck { import_id: string; matched: 'approved' | 'approved_subset' | 'partly_unapproved' | 'no_dataset'; rows: number; approved_rows: number; unknown_rows: number }
+export interface SafetyEvent { id: string; user_id?: string; email?: string; workspace?: string | null; workspace_id?: string | null; environment?: string | null; channel: string; app: string | null; kinds: string[]; rules?: string[]; redacted_preview: string; context?: Record<string, unknown>; status: 'open' | 'false_positive' | 'confirmed' | 'dismissed'; review_note?: string | null; created_at: string; previous_events?: number }
+export interface DatasetEntry { key: string; title: string; company: string; description: string; version: number; status: string; programmes: string[]; min_level: number; permitted_transformations: string[]; approved_by: string; versions: { version: number; generator: string; records: number | null; notes: string }[] | null; instances: number; imports: number; unapproved_imports: number }
+export interface SafetyBackend {
+  envAccess(): Promise<WsResult<EnvAccess>>;
+  issueDataset(workspace: string): Promise<WsResult<{ instance: DatasetInstance | null }>>;
+  datasetInstance(workspace: string): Promise<WsResult<{ instance: DatasetInstance | null }>>;
+  datasetImport(workspace: string | null, file: string, fingerprint: string, emails: string[], phoneKeys: string[]): Promise<WsResult<ImportCheck>>;
+  guardCheck(channel: string, text: string, workspace: string | null, app?: string): Promise<WsResult<Record<string, never>>>;
+  mySafetyEvents(): Promise<WsResult<{ events: SafetyEvent[] }>>;
+  adminSafetyQueue(status: string | null): Promise<WsResult<{ events: SafetyEvent[]; counts: Record<string, number> }>>;
+  adminSafetyReview(id: string, decision: 'false_positive' | 'confirmed' | 'dismissed' | 'open', note?: string): Promise<WsResult<Record<string, never>>>;
+  adminDatasets(): Promise<WsResult<{ datasets: DatasetEntry[] }>>;
+}
+
 export const PROGRAMME_WS: WorkspaceInfo = { id: null, type: 'programme', title: 'Programme workspace', status: 'active', locked: false };
 
-export interface WorkplaceBackend {
+export interface WorkplaceBackend extends SafetyBackend {
   readonly kind: 'local' | 'supabase';
   bootstrap(seed: SeedRec[], seedVersion: number, workspace?: string | null, useLast?: boolean): Promise<WsResult<Boot & { workspace?: WorkspaceInfo }>>;
   save(changes: Change[], activity: ActivityIn[], workspace?: string | null): Promise<WsResult<{ records: Rec[] }>>;
@@ -49,7 +70,7 @@ export interface WorkplaceBackend {
   scenarioCheck(): Promise<WsResult<ScenarioResult>>;
   // workspace manager
   workspaces(): Promise<WsResult<{ workspaces: WorkspaceInfo[]; active: string | null }>>;
-  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, opts?: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null }): Promise<WsResult<{ workspace: WorkspaceInfo }>>;
+  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, opts?: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null; environment?: EnvKey }): Promise<WsResult<{ workspace: WorkspaceInfo }>>;
   archiveWorkspace(id: string): Promise<WsResult<Record<string, never>>>;
   snapshot(workspace: string | null, label: string, kind?: string): Promise<WsResult<{ snapshot_id: string; records: number }>>;
   snapshots(workspace: string | null): Promise<WsResult<{ snapshots: SnapshotInfo[] }>>;
@@ -231,9 +252,31 @@ export class SupabaseBackend implements WorkplaceBackend {
   reset(app?: AppKey | null, workspace: string | null = null) { return this.rpc<{ records_reset: number }>('lab_ws_reset', { p_app: app ?? null, p_workspace: workspace }); }
   scenarioCheck() { return this.rpc<ScenarioResult>('lab_ws_scenario_check', { p_scenario: 'va.exec_meeting' }); }
   workspaces() { return this.rpc<{ workspaces: WorkspaceInfo[]; active: string | null }>('lab_ws_workspaces', {}); }
-  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, o: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null } = {}) {
-    return this.rpc<{ workspace: WorkspaceInfo }>('lab_ws_create_workspace', { p_type: type, p_title: title, p_programme: o.programme ?? null, p_scenario_key: o.scenario_key ?? null, p_seed: o.seed ?? null, p_parent: o.parent ?? null });
+  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, o: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null; environment?: EnvKey } = {}) {
+    const args = { p_type: type, p_title: title, p_programme: o.programme ?? null, p_scenario_key: o.scenario_key ?? null, p_seed: o.seed ?? null, p_parent: o.parent ?? null };
+    return o.environment
+      ? this.rpc<{ workspace: WorkspaceInfo }>('lab_ws_create_in', { p_environment: o.environment, ...args })
+      : this.rpc<{ workspace: WorkspaceInfo }>('lab_ws_create_workspace', args);
   }
+  // ---------------------------------------------------------------- Phase 1 safety (server decides)
+  envAccess() { return this.rpc<EnvAccess>('lab_env_access', {}); }
+  async issueDataset(workspace: string): Promise<WsResult<{ instance: DatasetInstance | null }>> {
+    try {
+      const res = await fetch(`${this.url}/functions/v1/lab-dataset`, {
+        method: 'POST', headers: { apikey: this.key, Authorization: `Bearer ${this.token() ?? ''}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ workspace_id: workspace }),
+      });
+      return (await res.json()) as WsResult<{ instance: DatasetInstance | null }>;
+    } catch { return { ok: false, error: { reason: 'network', message: 'The approved dataset could not be issued. Check your connection and try again.' } }; }
+  }
+  datasetInstance(workspace: string) { return this.rpc<{ instance: DatasetInstance | null }>('lab_dataset_instance', { p_workspace: workspace }); }
+  datasetImport(workspace: string | null, file: string, fingerprint: string, emails: string[], phoneKeys: string[]) {
+    return this.rpc<ImportCheck>('lab_dataset_import', { p_workspace: workspace, p_file_name: file, p_fingerprint: fingerprint, p_emails: emails, p_phone_keys: phoneKeys });
+  }
+  guardCheck(channel: string, text: string, workspace: string | null, app?: string) { return this.rpc<Record<string, never>>('lab_guard_check', { p_channel: channel, p_text: text, p_workspace: workspace, p_app: app ?? null }); }
+  mySafetyEvents() { return this.rpc<{ events: SafetyEvent[] }>('lab_my_safety_events', {}); }
+  adminSafetyQueue(status: string | null) { return this.rpc<{ events: SafetyEvent[]; counts: Record<string, number> }>('lab_admin_safety_queue', { p_status: status, p_limit: 200 }); }
+  adminSafetyReview(id: string, decision: 'false_positive' | 'confirmed' | 'dismissed' | 'open', note?: string) { return this.rpc<Record<string, never>>('lab_admin_safety_review', { p_event: id, p_decision: decision, p_note: note ?? null }); }
+  adminDatasets() { return this.rpc<{ datasets: DatasetEntry[] }>('lab_admin_datasets', {}); }
   archiveWorkspace(id: string) { return this.rpc<Record<string, never>>('lab_ws_archive_workspace', { p_workspace: id }); }
   snapshot(workspace: string | null, label: string, kind = 'manual') { return this.rpc<{ snapshot_id: string; records: number }>('lab_ws_snapshot', { p_workspace: workspace, p_label: label, p_kind: kind }); }
   snapshots(workspace: string | null) { return this.rpc<{ snapshots: SnapshotInfo[] }>('lab_ws_snapshots', { p_workspace: workspace }); }
