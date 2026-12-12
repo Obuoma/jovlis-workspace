@@ -112,11 +112,42 @@ export async function signIn(email: string, password: string, remember: boolean)
   } catch { return NETWORK; }
 }
 
-export async function refresh(s: Session): Promise<Session | null> {
+/**
+ * Refreshes the session once, even when several callers (the keep-alive timer, the tab becoming
+ * visible again, the access check) or several open Lab tabs ask at the same moment.
+ * Supabase rotates refresh tokens, so two tabs refreshing with the same token used to make the
+ * second one fail and sign the student out ("Session expired") while API calls were failing.
+ * - one refresh at a time per tab (shared promise) and across tabs (Web Locks where available);
+ * - before refreshing, adopt a newer session another tab already saved;
+ * - if the refresh is refused, look again for a session another tab saved meanwhile.
+ */
+let inflight: Promise<Session | null> | null = null;
+export function refresh(s: Session): Promise<Session | null> {
+  if (!inflight) {
+    const run = () => doRefresh(s);
+    const locks = (typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: { request: (n: string, f: () => Promise<Session | null>) => Promise<Session | null> } }).locks : undefined);
+    inflight = (locks ? locks.request('jovlis.lab.refresh', run) : run()).finally(() => { inflight = null; });
+  }
+  return inflight;
+}
+
+function newer(s: Session): Session | null {
+  const cur = load();
+  return cur && cur.refresh_token !== s.refresh_token && !isExpired(cur) ? cur : null;
+}
+
+async function doRefresh(s: Session): Promise<Session | null> {
+  const already = newer(s);
+  if (already) { save(already); return already; }
+  const latest = load() ?? s;
   try {
-    const { res, data } = await post('token?grant_type=refresh_token', { refresh_token: s.refresh_token });
-    if (!res.ok || !data.access_token) return null;
-    const n = toSession(data, s.remember, s.email);
+    const { res, data } = await post('token?grant_type=refresh_token', { refresh_token: latest.refresh_token });
+    if (!res.ok || !data.access_token) {
+      const other = newer(latest);
+      if (other) { save(other); return other; }
+      return null;
+    }
+    const n = toSession(data, latest.remember, latest.email);
     save(n);
     return n;
   } catch { return null; }
@@ -151,12 +182,22 @@ export async function signOut(): Promise<void> {
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined;
-/** Keeps the access token fresh while the Lab is open. */
+let watching = false;
+/** Keeps the access token fresh while the Lab is open, and follows refreshes made by other tabs. */
 export function keepAlive(s: Session, onExpired: () => void) {
   clearTimeout(timer);
-  const ms = Math.max(5_000, (s.expires_at - 90) * 1000 - Date.now());
+  if (!watching && typeof window !== 'undefined') {
+    watching = true;
+    window.addEventListener('storage', (e) => {
+      if (e.key !== KEY || !e.newValue) return;
+      const cur = load();
+      if (cur && !isExpired(cur)) { safe(() => sessionStorage.setItem(TOKEN_KEY, cur.access_token), undefined); keepAlive(cur, onExpired); }
+    });
+  }
+  // A little jitter so several open tabs do not all refresh in the same second.
+  const ms = Math.max(5_000, (s.expires_at - 90) * 1000 - Date.now() - Math.floor(Math.random() * 20_000));
   timer = setTimeout(async () => {
-    const n = await refresh(s);
+    const n = await refresh(load() ?? s);
     if (n) keepAlive(n, onExpired);
     else if (navigator.onLine === false) keepAlive({ ...s, expires_at: Math.floor(Date.now() / 1000) + 120 }, onExpired);
     else onExpired();

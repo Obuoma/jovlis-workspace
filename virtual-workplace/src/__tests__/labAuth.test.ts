@@ -65,4 +65,21 @@ describe('Simulation Lab sign-in session', () => {
     vi.restoreAllMocks(); answer(false, [], null);
     expect(await auth.checkAccess('T')).toEqual({ ok: true, admin: false, allowed: false });
   });
+  it('BUG-14: several refresh requests at once send one refresh, and a refused refresh adopts the session another tab saved', async () => {
+    const old = { access_token: 'A0', refresh_token: 'R0', expires_at: Math.floor(Date.now() / 1000) - 10, email: 'a@b.co', remember: true };
+    auth.save(old);
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(() => json(200, { access_token: 'A1', refresh_token: 'R1', expires_in: 3600 }));
+    const [x, y, z] = await Promise.all([auth.refresh(old), auth.refresh(old), auth.refresh(old)]);
+    expect(f).toHaveBeenCalledTimes(1);
+    expect([x?.access_token, y?.access_token, z?.access_token]).toEqual(['A1', 'A1', 'A1']);
+    // A stale tab still holding R0: the stored session is newer, so it is adopted without a request.
+    f.mockClear();
+    expect((await auth.refresh(old))?.access_token).toBe('A1');
+    expect(f).not.toHaveBeenCalled();
+    // The server refuses (token already rotated) while another tab saves a fresh session meanwhile.
+    auth.save({ ...old, access_token: 'A2', refresh_token: 'R2' });
+    f.mockImplementation(() => { auth.save({ ...old, access_token: 'A3', refresh_token: 'R3', expires_at: Math.floor(Date.now() / 1000) + 3600 }); return json(400, { error_code: 'refresh_token_already_used' }); });
+    expect((await auth.refresh(auth.load()!))?.access_token).toBe('A3');
+    expect(sessionStorage.getItem(auth.TOKEN_KEY)).toBe('A3');
+  });
 });

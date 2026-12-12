@@ -14,6 +14,7 @@ import { SupabaseBackend, type SnapshotInfo, type WorkspaceInfo, type Assessment
 import { CHECKS, CATEGORY, RECOVERY, SCENARIOS, evaluateSteps, type ScenarioTemplate } from '../scenarios';
 import { generateDataset } from '../world';
 import type { Mode, SimEvent } from '../types';
+import { LEVEL_NAMES } from '../../lab/curriculum';
 
 const H = 3600000;
 const MODES: { key: Mode; label: string; help: string }[] = [
@@ -295,7 +296,8 @@ function Library() {
       <div className="grid gap-3 md:grid-cols-2">
         {[...SCENARIOS, ...engine.customTemplates].filter((s) => s.workspace !== 'continue').map((s) => (
           <article key={s.key} className="flex flex-col rounded-xl border border-line bg-surface p-4">
-            <div className="text-[11.5px] font-semibold uppercase tracking-wide text-text-2">{s.programme} · Level {s.level} · {s.difficulty}</div>
+            <div className="text-[11.5px] font-semibold uppercase tracking-wide text-text-2">{s.programme} · Level {s.level} · {LEVEL_NAMES[s.level - 1] ?? ''}</div>
+            <div className="text-[11.5px] text-text-2">Difficulty within the level: {s.difficulty}</div>
             <h4 className="mt-0.5 text-[15px] font-semibold">{s.title}</h4>
             <p className="mt-1 flex-1 text-[13px] text-text-2">{s.objectives.join('. ')}.</p>
             <p className="mt-2 text-[12px] text-text-2">{s.steps.length} steps · apps: {s.apps.join(', ')}</p>
