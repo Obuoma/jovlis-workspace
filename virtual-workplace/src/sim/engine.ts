@@ -558,7 +558,7 @@ export class SimEngine {
   }
 
   private restrict(b: Batch, dom: SendingDomain, camp: Campaign, reason: string, now: string) {
-    dom.restricted = true; dom.restricted_reason = reason; dom.restricted_at = now; camp.status = 'restricted'; camp.restricted_reason = reason;
+    dom.restricted = true; dom.restricted_reason = reason; dom.restricted_at = now; camp.status = 'restricted'; camp.restricted_reason = reason; camp.notes = camp.notes || 'problem'; // the recovery exercise works on this campaign
     b.add<SimEmail>('mail', 'email', { folder: 'inbox', thread_id: `relay-${now}`, from: { name: 'JOVLIS Mail Relay', email: 'compliance@jovlismail.example' }, to: [ME.email], cc: [SELLER.manager.email], subject: `Sending restricted for ${dom.domain}`, body: textToHtml(`${reason}\n\nWhat happens now: no further email will be sent from ${dom.domain} until the causes are fixed and a review passes. Open CRM > Deliverability for the diagnostics.\n\n(Simulated, educational model: real providers use their own rules.)`), at: now, read: false, starred: true, labels: ['Deliverability'], attachments: [], simulated: true, sim: { system: 'relay' } });
     this.coach(b, `restrict:${dom.domain}`, 'critical', 'crm', `${reason} A recovery exercise has been assigned: pause, diagnose, fix, then recover gradually.`);
     const run = this.currentRun(); if (run && !b.peek(run).recovery) b.edit(run).recovery = { assigned_at: now, reason };

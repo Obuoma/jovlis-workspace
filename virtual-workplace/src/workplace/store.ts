@@ -239,4 +239,6 @@ export class SupabaseBackend implements WorkplaceBackend {
     return this.rpc<{ assessment_id: string; locked: boolean }>('lab_ws_submit', { p_workspace: workspace, p_scenario: scenario, p_mode: mode, p_score: score, p_passed: passed, p_remediation: remediation, p_breakdown: breakdown });
   }
   assessments(workspace: string | null = null) { return this.rpc<{ assessments: AssessmentRow[] }>('lab_ws_assessments', { p_workspace: workspace }); }
+  /** administrators only (the server refuses everyone else) */
+  adminReview(limit = 50) { return this.rpc<{ assessments: (AssessmentRow & { owner_id: string; seed: string | null })[]; workspaces: (WorkspaceInfo & { owner_id: string })[] }>('lab_admin_ws_review', { p_limit: limit }); }
 }

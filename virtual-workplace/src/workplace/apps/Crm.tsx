@@ -3,9 +3,11 @@
  * CSV import and export, duplicate management and activity history, all on the shared workplace store.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDownUp, Building2, Contact as ContactIcon, Copy, Download, GitMerge, KanbanSquare, ListTodo, Mail, Plus, StickyNote, Tag, Trash2, Upload, UserPlus, Users, X, Calendar as CalIcon, History } from 'lucide-react';
+import { ArrowDownUp, Building2, Contact as ContactIcon, Copy, Download, GitMerge, KanbanSquare, ListTodo, Mail, Plus, StickyNote, Tag, Trash2, Upload, UserPlus, Users, X, Calendar as CalIcon, History, ShieldCheck, Filter, FileText, Workflow as WorkflowIcon, Megaphone, MessageSquare, Send } from 'lucide-react';
 import { Button } from '../../design-system/components/ui';
-import { useWorkplace } from '../context';
+import { useWorkplace, useSim } from '../context';
+import { CampaignsView, ConversationsView, DataQualityView, DeliverabilityView, SegmentsView, TemplatesView, WorkflowsView } from './CrmSim';
+import type { Persona } from '../../sim/types';
 import { AppFrame, Avatar, Empty, ErrorBar, Field, IconBtn, Input, Modal, Pill, RailItem, RailLabel, SaveState, Search, Select, TextArea, Toolbar, download, parseCsv, toCsv, cx } from '../kit';
 import { addDays, fmtDate, fmtWhen, ME, todayIn, TEAM, WORK_TZ, type CalEvent, type Company, type Contact, type Deal, type DealStage, type DriveFile, type Email, type Lifecycle, type Note, type Project, type Task } from '../model';
 import { contactName } from '../actions';
@@ -20,7 +22,7 @@ export const DEAL_STAGES: { key: DealStage; label: string; colour: string; p: nu
 ];
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const money = (n: number, c = 'USD') => new Intl.NumberFormat('en-GB', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(n);
-type Section = 'contacts' | 'companies' | 'deals' | 'duplicates';
+type Section = 'contacts' | 'companies' | 'deals' | 'duplicates' | 'quality' | 'segments' | 'templates' | 'workflows' | 'campaigns' | 'conversations' | 'deliverability';
 
 export { duplicateGroups, mergeChanges } from '../../sim/ops';
 import { duplicateGroups, mergeChanges, importCsv, guessMapping, CORE_FIELDS } from '../../sim/ops';
@@ -30,10 +32,13 @@ export function CrmApp() {
   const focus = useFocus('crm');
   const [section, setSection] = useState<Section>('contacts');
   const [openId, setOpenId] = useState<string | null>(null);
-  useEffect(() => { if (!focus) return; const r = ws.get(focus); if (r?.kind === 'contact') { setSection('contacts'); setOpenId(r.id); } else if (r?.kind === 'company') { setSection('companies'); setOpenId(r.id); } else if (r?.kind === 'deal') setSection('deals'); }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!focus) return; const r = ws.get(focus); if (r?.kind === 'contact') { setSection('contacts'); setOpenId(r.id); } else if (r?.kind === 'company') { setSection('companies'); setOpenId(r.id); } else if (r?.kind === 'deal') setSection('deals'); else if (r?.kind === 'workflow') setSection('workflows'); else if (r?.kind === 'campaign') setSection('campaigns'); }, [focus]); // eslint-disable-line react-hooks/exhaustive-deps
   const contacts = ws.list<Contact>('contact');
   const dups = duplicateGroups(contacts);
   const open = openId ? ws.get(openId) : undefined;
+  const engine = useSim();
+  const outreach = engine.active() || ws.list('segment').length > 0 || ws.list('campaign').length > 0;
+  const waiting = ws.list<Persona>('persona').filter((p) => p.data.state.awaiting_reply_since && p.data.state.history.some((h) => h.dir === 'in')).length;
   return (
     <AppFrame label="JOVLIS CRM" rail={
       <div className="p-3">
@@ -45,6 +50,18 @@ export function CrmApp() {
         </div>
         <RailLabel>Data quality</RailLabel>
         <RailItem icon={GitMerge} label="Duplicates" count={dups.length} active={section === 'duplicates'} onClick={() => { setSection('duplicates'); setOpenId(null); }} />
+        <RailItem icon={ShieldCheck} label="Data quality" active={section === 'quality'} onClick={() => { setSection('quality'); setOpenId(null); }} />
+        {outreach && <>
+          <RailLabel>Outreach</RailLabel>
+          <div className="space-y-0.5">
+            <RailItem icon={Filter} label="Segments" count={ws.list('segment').length} active={section === 'segments'} onClick={() => { setSection('segments'); setOpenId(null); }} />
+            <RailItem icon={FileText} label="Template studio" count={ws.list('email_template').length} active={section === 'templates'} onClick={() => { setSection('templates'); setOpenId(null); }} />
+            <RailItem icon={WorkflowIcon} label="Workflows" count={ws.list('workflow').length} active={section === 'workflows'} onClick={() => { setSection('workflows'); setOpenId(null); }} />
+            <RailItem icon={Megaphone} label="Campaigns" count={ws.list('campaign').length} active={section === 'campaigns'} onClick={() => { setSection('campaigns'); setOpenId(null); }} />
+            <RailItem icon={MessageSquare} label="Conversations" count={waiting || undefined} active={section === 'conversations'} onClick={() => { setSection('conversations'); setOpenId(null); }} />
+            <RailItem icon={Send} label="Deliverability" active={section === 'deliverability'} onClick={() => { setSection('deliverability'); setOpenId(null); }} />
+          </div>
+        </>}
         <p className="mt-4 px-2.5 text-[11.5px] text-text-2">Practice CRM with fictional records. Changes are saved to your own workspace.</p>
       </div>
     }>
@@ -54,6 +71,13 @@ export function CrmApp() {
         : section === 'contacts' ? <ContactsTable onOpen={setOpenId} />
         : section === 'companies' ? <CompaniesTable onOpen={setOpenId} />
         : section === 'deals' ? <Pipeline onOpen={setOpenId} />
+        : section === 'quality' ? <DataQualityView onDuplicates={() => setSection('duplicates')} />
+        : section === 'segments' ? <SegmentsView />
+        : section === 'templates' ? <TemplatesView />
+        : section === 'workflows' ? <WorkflowsView />
+        : section === 'campaigns' ? <CampaignsView />
+        : section === 'conversations' ? <ConversationsView />
+        : section === 'deliverability' ? <DeliverabilityView />
         : <Duplicates groups={dups} onOpen={setOpenId} />}
     </AppFrame>
   );

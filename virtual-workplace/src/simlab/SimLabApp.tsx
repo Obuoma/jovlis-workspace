@@ -8,7 +8,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
   Gauge, GraduationCap, LayoutGrid, ListTodo, Lock, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose,
-  PanelRightOpen, Play, RotateCcw, Search, Settings, ShieldCheck, Sun, Trophy, UserRound, X, Award, Compass,
+  PanelRightOpen, Play, RotateCcw, Target, Search, Settings, ShieldCheck, Sun, Trophy, UserRound, X, Award, Compass,
 } from 'lucide-react';
 import { useLab } from '../lab/LabContext';
 import type { Dashboard, PracticeMode } from '../lab/api';
@@ -29,6 +29,7 @@ import { VaWorkspace } from '../workplace/VaWorkspace';
 import { WorkplaceAssistant } from '../workplace/Assistant';
 import { setOpener } from '../workplace/nav';
 import { appRouteKey } from '../workplace/catalog';
+import { ScenarioCentre, SimBar } from '../sim/ui/Scenarios';
 
 // ------------------------------------------------------------------ preview state
 export type PreviewMode = 'admin' | 'student';
@@ -148,6 +149,7 @@ function SimLabShell() {
   } else if (r === '/performance') { title = 'Performance'; page = <Performance dash={dash} />; }
   else if (r === '/competencies') { title = 'Competencies'; page = <Competencies dash={dash} />; }
   else if (r === '/status') { title = 'Implementation status'; page = <StatusMatrix />; }
+  else if (r === '/scenarios') { title = 'Scenarios'; page = <ScenarioCentre isAdmin={isAdmin} />; }
   else if (!appRoute) { title = NAV.flatMap((g) => g.items).find((i) => i.to === r)?.label ?? 'Simulation Lab'; page = <Planned title={title} />; }
 
   return (
@@ -164,6 +166,7 @@ function SimLabShell() {
                 className={cx('shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px]', r === i.to ? 'bg-hover font-semibold' : 'text-text-2')}>{i.label}</button>
             ))}
           </nav>
+          <SimBar />
           {tabs.length > 0 && <TabStrip tabs={tabs} current={r} go={go} onClose={closeTab} />}
           <main id="main" tabIndex={-1} className={cx('scroll-thin min-h-0 flex-1', workApp ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6 md:px-8 md:py-7')}>
             {!appRoute && <h1 className="sr-only">{title}</h1>}
@@ -304,6 +307,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Workspace', items: [
     { label: 'Workspace Overview', to: '/', icon: Compass },
     { label: 'My Applications', to: '/apps', icon: LayoutGrid },
+    { label: 'Scenarios', to: '/scenarios', icon: Target },
     { label: 'Assigned Tasks', to: '/app/projects', icon: ListTodo },
     { label: 'Workplace Projects', to: '/app/projects', icon: FolderKanban },
   ] },
