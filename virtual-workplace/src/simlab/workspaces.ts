@@ -39,6 +39,8 @@ export interface LabApp {
   stages: Stage[];
   /** Route inside the Simulation Lab when something can be opened. */
   open?: string;
+  /** Guided exercise route used by the practice modes, when one exists. */
+  exercise?: string;
   /** What exists today, in plain words. */
   note?: string;
 }
@@ -54,6 +56,9 @@ export interface Workspace {
   scenario: { title: string; steps: string[] };
 }
 
+/** Stages reached by the Milestone 1 applications (12 Dec 2026). */
+const M1: Stage[] = ['design', 'frontend', 'mock', 'backend', 'functional', 'tests'];
+
 const app = (key: string, name: string, summary: string, icon: LucideIcon, level: number, extra: Partial<LabApp> = {}): LabApp =>
   ({ key, name, summary, icon, level, stages: [], ...extra });
 
@@ -68,13 +73,13 @@ export const WORKSPACES: Record<ProgrammeCode, Workspace> = {
       5: ['AI-powered executive assistance', 'International client operations', 'Agency management', 'Team leadership', 'Complete virtual office management'],
     },
     apps: [
-      app('va.mail', 'JOVLIS Mail', 'Professional email with folders, labels and templates.', Mail, 1),
-      app('va.calendar', 'JOVLIS Calendar', 'Schedules, availability and meeting requests.', CalendarDays, 1),
-      app('va.documents', 'JOVLIS Documents', 'Agendas, minutes, letters and reports.', FileText, 1),
+      app('va.mail', 'JOVLIS Mail', 'Professional email with folders, labels and templates.', Mail, 1, { stages: M1, open: '/app/mail', note: 'Inbox, sent, drafts, archive, trash and custom folders; threads; compose, reply, reply all, forward; templates with placeholders; attachments from Drive; search; scripted replies from fictional people; schedule a meeting or create tasks from an email. Mail only reaches .example addresses.' }),
+      app('va.calendar', 'JOVLIS Calendar', 'Schedules, availability and meeting requests.', CalendarDays, 1, { stages: M1, open: '/app/calendar', note: "Day, week and month views; create, edit, delete; time zones with each guest's local time; simulated invitations; daily or weekly recurrence; conflict detection; agenda and follow-up tasks from a meeting." }),
+      app('va.documents', 'JOVLIS Documents', 'Agendas, minutes, letters and reports.', FileText, 1, { stages: M1, open: '/app/documents', note: 'Rich-text editor (headings, bold, italic, underline, strike, lists, tables), six templates including meeting agenda and SOP, autosave, version history with restore, read-only shared documents with make-a-copy, saved into Drive folders.' }),
       app('va.sheets', 'JOVLIS Sheets', 'Data entry, trackers and formulas.', Table2, 1),
-      app('va.drive', 'JOVLIS Drive', 'File organisation and sharing.', FolderOpen, 1),
+      app('va.drive', 'JOVLIS Drive', 'File organisation and sharing.', FolderOpen, 1, { stages: M1, open: '/app/drive', note: 'Folders, new documents, uploads up to 800 KB, previews (images, text, CSV, PDF), rename, move (menu or drag and drop), copy, trash and restore, search, recent, starred, shared with me (view-only respected), storage usage.' }),
       app('va.research', 'JOVLIS Research', 'Desk research in a synthetic web.', Search, 1),
-      app('va.projects', 'JOVLIS Projects', 'Boards, tasks and deadlines.', KanbanSquare, 2),
+      app('va.projects', 'JOVLIS Projects', 'Boards, tasks and deadlines.', KanbanSquare, 2, { stages: M1, open: '/app/projects', note: 'Projects, Kanban board with drag and drop, list view, my tasks, subtasks, due dates, priorities, assignees from the fictional team, dependencies that block completion, comments, links back to the email or meeting.' }),
       app('va.chat', 'JOVLIS Team Chat', 'Channels and direct messages with colleagues.', MessagesSquare, 2),
       app('va.helpdesk', 'JOVLIS Helpdesk', 'Customer support tickets.', LifeBuoy, 2),
       app('va.meetings', 'JOVLIS Meetings', 'Meeting rooms, agendas and minutes.', Video, 3),
@@ -95,7 +100,7 @@ export const WORKSPACES: Record<ProgrammeCode, Workspace> = {
     apps: [
       app('sa.prospect', 'JOVLIS Prospect', 'Search fictional companies and people by ICP.', Telescope, 1),
       app('sa.browser', 'JOVLIS Research Browser', 'A synthetic internet for account research.', Globe, 1),
-      app('sa.crm', 'JOVLIS Sales CRM', 'Deals, stages and sales activity.', Contact, 1),
+      app('sa.crm', 'JOVLIS Sales CRM', 'Deals, stages and sales activity.', Contact, 1, { stages: M1, open: '/app/crm', note: 'Uses the shared JOVLIS CRM (contacts, companies, deals pipeline). Sales-specific views (sequences, call logging, forecasts) are not built yet.' }),
       app('sa.analytics', 'JOVLIS Sales Analytics', 'Pipeline and activity reporting.', BarChart3, 1),
       app('sa.enrich', 'JOVLIS Enrich', 'Enrichment tables for prospect lists.', Database, 2),
       app('sa.verify', 'JOVLIS Verify', 'Email and phone verification on synthetic records.', ShieldCheck, 2),
@@ -143,12 +148,12 @@ export const WORKSPACES: Record<ProgrammeCode, Workspace> = {
     },
     apps: [
       app('cr.crm', 'JOVLIS CRM', 'Contacts, companies, lifecycle stages and notes.', Contact, 1, {
-        stages: ['design', 'frontend', 'mock', 'backend', 'tests'], open: '/practice/crm.contact_types.v1',
-        note: 'Working slice: one guided exercise (create and classify contacts, edit stage and notes, submit for automatic checks, reset). Runs on the development database with server checks; 51 database tests pass. Companies, import, deduplication, pipelines and reporting are not built yet.',
+        stages: M1, open: '/app/crm', exercise: '/practice/crm.contact_types.v1',
+        note: 'Contacts, companies and association, lifecycle stages, tags, custom fields, notes, contact tasks, deals with a drag-and-drop pipeline, search and filters, sorting, bulk tag and delete, CSV import with column mapping and CSV export, duplicate detection and merge, activity history built from real records. The earlier guided classification exercise is still in Guided Practice.',
       }),
       app('cr.pipelines', 'JOVLIS Pipelines', 'Deal stages and forecasting.', GitBranch, 1),
       app('cr.conversations', 'JOVLIS Conversations', 'A unified inbox for simulated channels.', MessageSquare, 1),
-      app('cr.calendars', 'JOVLIS Calendars', 'Booking calendars and appointments.', CalendarDays, 1),
+      app('cr.calendars', 'JOVLIS Calendars', 'Booking calendars and appointments.', CalendarDays, 1, { stages: M1, open: '/app/calendar', note: 'Uses the shared JOVLIS Calendar (appointments, availability, conflicts, invitations). Public booking pages are not built yet.' }),
       app('cr.forms', 'JOVLIS Forms', 'Forms and surveys that create records.', FormInput, 2),
       app('cr.workflow', 'JOVLIS Workflow', 'A CRM automation builder.', Zap, 2),
       app('cr.success', 'JOVLIS Customer Success', 'Onboarding, health scores and playbooks.', HeartHandshake, 2),

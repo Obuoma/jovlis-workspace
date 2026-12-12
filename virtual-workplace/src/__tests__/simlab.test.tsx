@@ -104,6 +104,15 @@ describe('Simulation Lab app', () => {
     wrap(api);
     await screen.findByText('Applications');
     fireEvent.click(screen.getAllByRole('button', { name: 'Open' })[0]);
+    // the full CRM opens on the shared workplace store with the synthetic company's contacts
+    expect(await screen.findByRole('heading', { name: 'Contacts' })).toBeTruthy();
+    expect(await screen.findByText('Daniel Reyes')).toBeTruthy();
+  });
+
+  it('still launches the guided CRM exercise from Guided Practice', async () => {
+    window.location.hash = '/mode/guided';
+    wrap(admin());
+    fireEvent.click(await screen.findByRole('button', { name: /Launch in Guided Practice/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Start practice' }));
     expect(await screen.findByText('No contacts yet')).toBeTruthy();
   });
@@ -122,7 +131,10 @@ describe('workspace registry', () => {
   it('lists five workspaces and marks only built apps as openable', () => {
     expect(Object.keys(WORKSPACES)).toHaveLength(5);
     const openable = Object.values(WORKSPACES).flatMap((w) => w.apps.filter((a) => a.open));
-    expect(openable.map((a) => a.key)).toEqual(['cr.crm']);
-    expect(openable[0].stages).not.toContain('functional');
+    expect(openable.map((a) => a.key)).toEqual(['va.mail', 'va.calendar', 'va.documents', 'va.drive', 'va.projects', 'sa.crm', 'cr.crm', 'cr.calendars']);
+    expect(openable.every((a) => a.open!.startsWith('/app/'))).toBe(true);
+    // nothing is marked production ready or approved
+    expect(openable.some((a) => a.stages.includes('production') || a.stages.includes('approval'))).toBe(false);
+    expect(Object.values(WORKSPACES).flatMap((w) => w.apps)).toHaveLength(57);
   });
 });

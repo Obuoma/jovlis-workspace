@@ -4,11 +4,11 @@
  * lab API (server rules in the connected build, the same rules in the offline mock). The
  * Administrator Preview is granted by that API only to administrators; students never see it.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Bell, Bot, BriefcaseBusiness, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
+  ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
   Gauge, GraduationCap, LayoutGrid, ListTodo, Lock, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose,
-  PanelRightOpen, Play, RotateCcw, Search, Settings, ShieldCheck, Sparkles, Sun, Trophy, UserRound, X, Award, Compass,
+  PanelRightOpen, Play, RotateCcw, Search, Settings, ShieldCheck, Sun, Trophy, UserRound, X, Award, Compass,
 } from 'lucide-react';
 import { useLab } from '../lab/LabContext';
 import type { Dashboard, PracticeMode } from '../lab/api';
@@ -22,6 +22,13 @@ import { useHashRoute } from '../prototype/router';
 import { signOut, setNotice } from './auth/session';
 import { WORKSPACES, STAGES, statusLabel, type LabApp } from './workspaces';
 import { PORTAL_URL } from './links';
+import { WorkplaceProvider } from '../workplace/context';
+import { WorkplaceAppHost, APP_TITLES } from '../workplace/AppHost';
+import { Launcher } from '../workplace/Launcher';
+import { VaWorkspace } from '../workplace/VaWorkspace';
+import { WorkplaceAssistant } from '../workplace/Assistant';
+import { setOpener } from '../workplace/nav';
+import { appRouteKey } from '../workplace/catalog';
 
 // ------------------------------------------------------------------ preview state
 export type PreviewMode = 'admin' | 'student';
@@ -63,7 +70,12 @@ const MODE_COPY: Record<PracticeMode, [string, string]> = {
 };
 
 // ------------------------------------------------------------------ app
+/** The Lab with the shared workplace store (records persist per student on the server, or offline in this browser). */
 export function SimLabApp() {
+  return <WorkplaceProvider><SimLabShell /></WorkplaceProvider>;
+}
+
+function SimLabShell() {
   const api = useLab();
   const [route, go] = useHashRoute();
   const r = route === '/dashboard' ? '/' : route;
@@ -118,14 +130,17 @@ export function SimLabApp() {
   const level = view.mode === 'admin' ? view.level : isAdmin ? Math.min(view.level, Math.max(acc.maxLevel, 1)) : Math.max(acc.maxLevel, 1);
 
   // Applications open in tabs and stay mounted, so switching never loses work.
-  const appRoute = r.startsWith('/practice/') ? r : null;
+  const appRoute = r.startsWith('/practice/') || r.startsWith('/app/') ? r : null;
+  const workApp = r.startsWith('/app/') ? appRouteKey(r) : null;
+  // Other applications open apps through the shared opener (e.g. Mail -> Calendar -> Documents).
+  useEffect(() => { setOpener((app) => go(`/app/${app}`)); }, [go]);
   useEffect(() => { if (appRoute) setTabs((t) => (t.includes(appRoute) ? t : [...t, appRoute])); }, [appRoute]);
   const closeTab = (t: string) => { setTabs((ts) => ts.filter((x) => x !== t)); if (r === t) go('/'); };
 
   let title = 'Workspace overview';
   let page: ReactNode = null;
-  if (r === '/' ) page = <Overview preview={view} level={level} dash={dash} go={go} isAdmin={isAdmin} />;
-  else if (r === '/apps') { title = 'My applications'; page = <AppsPage preview={view} level={level} go={go} />; }
+  if (r === '/' ) page = code === 'VA' ? <VaWorkspace studentName={dash?.student_name} /> : <Overview preview={view} level={level} dash={dash} go={go} isAdmin={isAdmin} />;
+  else if (r === '/apps') { title = 'My applications'; page = <Launcher code={code} isAdmin={isAdmin} level={level} adminView={view.mode === 'admin'} go={go} />; }
   else if (r.startsWith('/mode/')) {
     const m = r.slice(6) as PracticeMode;
     title = MODE_COPY[m]?.[0] ?? 'Practice';
@@ -141,31 +156,31 @@ export function SimLabApp() {
       <TopNav preview={view} level={level} dash={dash} onProgramme={(c) => setPreview({ programme: c })} assistant={assistant} onAssistant={() => setAssistant((v) => !v)} />
       {isAdmin && <PreviewBar preview={preview} setPreview={setPreview} />}
       <div className="flex min-h-0 flex-1">
-        <LabSidebar open={side} onToggle={() => setSide((v) => !v)} route={appRoute ? '/apps' : r} go={go} />
+        <LabSidebar open={side} onToggle={() => setSide((v) => !v)} route={r.startsWith('/practice/') ? '/apps' : r} go={go} />
         <div className="flex min-w-0 flex-1 flex-col">
           <nav aria-label="Simulation Lab (mobile)" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1.5 md:hidden">
             {NAV.flatMap((g) => g.items).filter((i) => !i.planned).map((i) => (
-              <button key={i.to} onClick={() => go(i.to)} aria-current={r === i.to ? 'page' : undefined}
+              <button key={i.label} onClick={() => go(i.to)} aria-current={r === i.to ? 'page' : undefined}
                 className={cx('shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px]', r === i.to ? 'bg-hover font-semibold' : 'text-text-2')}>{i.label}</button>
             ))}
           </nav>
           {tabs.length > 0 && <TabStrip tabs={tabs} current={r} go={go} onClose={closeTab} />}
-          <main id="main" tabIndex={-1} className="scroll-thin min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8 md:py-7">
+          <main id="main" tabIndex={-1} className={cx('scroll-thin min-h-0 flex-1', workApp ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6 md:px-8 md:py-7')}>
             {!appRoute && <h1 className="sr-only">{title}</h1>}
-            {api.kind === 'mock' && (
+            {api.kind === 'mock' && !workApp && (
               <p role="note" className="mx-auto mb-5 max-w-6xl rounded-lg border border-[color-mix(in_srgb,var(--gold)_55%,transparent)] bg-[color-mix(in_srgb,var(--gold)_10%,transparent)] px-4 py-2 text-[12.5px]">
-                <strong>Demonstration data.</strong> This preview runs offline with fictional people and companies. Practice records reset when the page is reloaded.
+                <strong>Demonstration data.</strong> This preview runs offline with fictional people and companies. Workplace applications keep your work in this browser; the guided CRM exercise resets when the page is reloaded.
               </p>
             )}
             {page}
             {tabs.map((t) => (
-              <div key={t} hidden={t !== r}>
-                <AppFrame route={t} preview={view} go={go} />
+              <div key={t} hidden={t !== r} className={t.startsWith('/app/') ? 'h-full' : undefined}>
+                {t.startsWith('/app/') ? <WorkplaceAppHost appKey={appRouteKey(t)} /> : <AppFrame route={t} preview={view} go={go} />}
               </div>
             ))}
           </main>
         </div>
-        {assistant && <Assistant preview={view} level={level} route={r} onClose={() => setAssistant(false)} />}
+        {assistant && <WorkplaceAssistant appKey={workApp} assessment={r === '/mode/assessment'} onClose={() => setAssistant(false)} />}
       </div>
     </div>
   );
@@ -289,8 +304,8 @@ const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Workspace', items: [
     { label: 'Workspace Overview', to: '/', icon: Compass },
     { label: 'My Applications', to: '/apps', icon: LayoutGrid },
-    { label: 'Assigned Tasks', to: '/tasks', icon: ListTodo, planned: true },
-    { label: 'Workplace Projects', to: '/projects', icon: FolderKanban, planned: true },
+    { label: 'Assigned Tasks', to: '/app/projects', icon: ListTodo },
+    { label: 'Workplace Projects', to: '/app/projects', icon: FolderKanban },
   ] },
   { group: 'Practice', items: [
     { label: 'Guided Practice', to: '/mode/guided', icon: Play },
@@ -299,7 +314,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Assessments', to: '/mode/assessment', icon: ClipboardCheck },
   ] },
   { group: 'You', items: [
-    { label: 'My Files', to: '/files', icon: FileStack, planned: true },
+    { label: 'My Files', to: '/app/drive', icon: FileStack },
     { label: 'Team Communications', to: '/team', icon: MessagesSquare, planned: true },
     { label: 'Performance', to: '/performance', icon: Gauge },
     { label: 'Competencies', to: '/competencies', icon: Award },
@@ -321,7 +336,7 @@ function LabSidebar({ open, onToggle, route, go }: { open: boolean; onToggle: ()
             {g.items.map((it) => {
               const active = route === it.to;
               return (
-                <li key={it.to}>
+                <li key={it.label}>
                   <button onClick={() => go(it.to)} aria-current={active ? 'page' : undefined} title={open ? undefined : it.label}
                     className={cx('relative flex h-9 w-full items-center gap-2.5 rounded-md px-2.5 text-[13.5px]', open ? '' : 'justify-center',
                       active ? 'bg-hover font-semibold text-text' : 'text-text-2 hover:bg-hover hover:text-text')}>
@@ -346,7 +361,7 @@ function LabSidebar({ open, onToggle, route, go }: { open: boolean; onToggle: ()
 }
 
 // ------------------------------------------------------------------ tabs and app frame
-const tabTitle = (t: string) => (t.startsWith('/practice/crm.') ? 'JOVLIS CRM' : t.slice(10));
+const tabTitle = (t: string) => (t.startsWith('/practice/crm.') ? 'CRM exercise' : t.startsWith('/app/') ? APP_TITLES[appRouteKey(t)] ?? appRouteKey(t) : t.slice(10));
 function TabStrip({ tabs, current, go, onClose }: { tabs: string[]; current: string; go: (to: string) => void; onClose: (t: string) => void }) {
   return (
     <div role="tablist" aria-label="Open applications" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-3 pt-2">
@@ -495,10 +510,10 @@ function AppGrid({ apps, preview, level, go, limit }: { apps: LabApp[]; preview:
             <p className="mt-2 flex-1 text-[13px] text-text-2">{a.summary}</p>
             <div className="mt-3 flex items-center gap-2">
               <span className={cx('rounded-full border px-2 py-0.5 text-[11px]', a.open ? 'border-[color-mix(in_srgb,var(--brand-green)_60%,transparent)] text-green-text' : 'border-dashed border-line text-muted')}>
-                {a.open ? 'Working slice' : 'Not built yet'}
+                {a.open ? 'Working' : 'Not built yet'}
               </span>
               <span className="flex-1" />
-              {canOpen && <Button size="sm" variant="go" onClick={() => go(`${a.open}~free`)}>Open</Button>}
+              {canOpen && <Button size="sm" variant="go" onClick={() => go(a.open!.startsWith('/app/') ? a.open! : `${a.open}~free`)}>Open</Button>}
               {a.open && blocked && <span className="inline-flex items-center gap-1 text-[12px] text-text-2"><Lock size={12} aria-hidden />{acc.maxLevel === 0 ? 'Not in package' : `Opens at Level ${a.level}`}</span>}
             </div>
             {aboveLevel && preview.mode === 'admin' && <p className="mt-2 text-[11.5px] text-text-2">Above the level you are previewing; open to you as an administrator.</p>}
@@ -509,22 +524,12 @@ function AppGrid({ apps, preview, level, go, limit }: { apps: LabApp[]; preview:
   );
 }
 
-function AppsPage({ preview, level, go }: { preview: LabPreview; level: number; go: (to: string) => void }) {
-  const ws = WORKSPACES[preview.programme];
-  return (
-    <div className="mx-auto max-w-6xl">
-      <PageTitle eyebrow={progOf(preview.programme).workspace} title="My applications"
-        description={preview.mode === 'admin' ? 'All applications in this programme (Administrator Preview). Students see only the applications for their level.' : 'The applications you use in this workspace. Inside an application, features unlock lesson by lesson.'} />
-      <AppGrid apps={visibleApps(ws.apps, preview, level)} preview={preview} level={level} go={go} />
-    </div>
-  );
-}
 
 // ------------------------------------------------------------------ practice modes
 function ModePage({ mode, preview, level, go }: { mode: PracticeMode; preview: LabPreview; level: number; go: (to: string) => void }) {
   const [label, desc] = MODE_COPY[mode] ?? ['Practice', ''];
   const ws = WORKSPACES[preview.programme];
-  const runnable = visibleApps(ws.apps, preview, level).filter((a) => a.open);
+  const runnable = visibleApps(ws.apps, preview, level).filter((a) => a.exercise);
   const acc = access(preview, preview.programme);
   const api = useLab();
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -555,7 +560,7 @@ function ModePage({ mode, preview, level, go }: { mode: PracticeMode; preview: L
                     {preview.mode === 'admin' && level < a.level && <div className="text-[12.5px] text-text-2">Above the level you are previewing</div>}
                   </div>
                   {blocked ? <span className="inline-flex items-center gap-1 text-[12.5px] text-text-2"><Lock size={13} aria-hidden />Not available on this package</span>
-                    : <Button variant="go" icon={Play} onClick={() => go(`${a.open}~${mode}`)}>Launch in {label}</Button>}
+                    : <Button variant="go" icon={Play} onClick={() => go(`${a.exercise}~${mode}`)}>Launch in {label}</Button>}
                 </div>
               </Card></li>
             );
@@ -639,32 +644,6 @@ function MatrixRows({ code }: { code: ProgrammeCode }) {
 }
 
 // ------------------------------------------------------------------ assistant, misc
-function Assistant({ preview, level, route, onClose }: { preview: LabPreview; level: number; route: string; onClose: () => void }) {
-  const ws = WORKSPACES[preview.programme];
-  const appName = route.startsWith('/practice/') ? 'JOVLIS CRM' : 'None open';
-  const ctx = useMemo(() => [
-    ['Programme', progOf(preview.programme).name], ['Workplace', ws.company], ['Level', `${level} · ${levelName(level)}`], ['Application', appName],
-  ], [preview.programme, ws.company, level, appName]);
-  return (
-    <aside aria-label="Workplace assistant" className="hidden w-[320px] shrink-0 flex-col border-l border-line bg-surface lg:flex">
-      <div className="flex items-center gap-2 border-b border-line px-4 py-3">
-        <Sparkles size={16} aria-hidden style={{ color: 'var(--ws)' }} />
-        <div className="flex-1 text-[14px] font-semibold">Workplace assistant</div>
-        <Button size="sm" variant="ghost" icon={X} onClick={onClose} aria-label="Close assistant" />
-      </div>
-      <div className="flex-1 space-y-4 overflow-y-auto p-4 text-[13px]">
-        <dl className="space-y-1.5">{ctx.map(([k, v]) => <div key={k} className="flex gap-2"><dt className="w-24 shrink-0 text-text-2">{k}</dt><dd className="min-w-0 flex-1 truncate">{v}</dd></div>)}</dl>
-        <div className="rounded-lg border border-dashed border-line p-3 text-text-2">
-          <div className="mb-1 flex items-center gap-1.5 font-semibold text-text"><Bot size={14} aria-hidden />Not connected yet</div>
-          The assistant will explain, give hints and help troubleshoot using this context. It will never complete graded work for you, and it is restricted in Assessment Mode. No AI service is connected in this preview, so nothing you type is sent anywhere.
-        </div>
-      </div>
-      <div className="border-t border-line p-3">
-        <input disabled placeholder="Ask about this task (not connected)" aria-label="Ask the workplace assistant (not connected)" className="h-9 w-full rounded-md border border-line bg-surface-2 px-3 text-[13px] text-text-2" />
-      </div>
-    </aside>
-  );
-}
 
 function Planned({ title }: { title: string }) {
   return (
