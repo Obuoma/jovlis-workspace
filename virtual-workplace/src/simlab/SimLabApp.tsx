@@ -32,13 +32,16 @@ export function loadPreview(): LabPreview {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
     if (!v) return DEFAULT;
-    return {
+    const out: LabPreview = {
       mode: v.mode === 'student' ? 'student' : 'admin',
       plan: v.plan in PLANS ? v.plan : 'starter',
       programmes: Array.isArray(v.programmes) ? v.programmes.filter((c: string) => CODES.includes(c as ProgrammeCode)).slice(0, 5) : ['CR'],
       programme: CODES.includes(v.programme) ? v.programme : 'CR',
       level: Math.min(5, Math.max(1, Number(v.level) || 1)),
     };
+    // A saved level above the saved package (from older versions) moves the package up to match.
+    if (PLANS[out.plan].level < out.level) out.plan = (Object.keys(PLANS) as PlanCode[]).find((k) => PLANS[k].level >= out.level) ?? out.plan;
+    return out;
   } catch { return DEFAULT; }
 }
 
@@ -88,7 +91,18 @@ export function SimLabApp() {
   useEffect(() => { localStorage.setItem('jovlis.labSide', side ? 'open' : 'closed'); }, [side]);
   useEffect(() => { localStorage.setItem('jovlis.labAssistant', assistant ? 'open' : 'closed'); }, [assistant]);
 
-  const setPreview = (patch: Partial<LabPreview>) => setPreviewState((p) => ({ ...p, ...patch }));
+  // Level and package stay in step: picking a level above the package moves to the smallest package that includes it,
+  // and picking a package below the level brings the level down to what that package includes.
+  const setPreview = (patch: Partial<LabPreview>) => setPreviewState((p) => {
+    const next = { ...p, ...patch };
+    if (patch.level !== undefined && PLANS[next.plan].level < next.level) {
+      const fit = (Object.keys(PLANS) as PlanCode[]).filter((k) => PLANS[k].level >= next.level).sort((x, y) => PLANS[x].level - PLANS[y].level)[0];
+      if (fit) next.plan = fit;
+    } else if (patch.plan !== undefined && PLANS[next.plan].level < next.level) {
+      next.level = PLANS[next.plan].level;
+    }
+    return next;
+  });
   // A student never gets preview powers: their view is built from their own subscription as the server reports it.
   const own: LabPreview = {
     mode: 'student', programme: preview.programme, level: preview.level,
@@ -394,15 +408,17 @@ function Overview({ preview, level, dash, go, isAdmin }: { preview: LabPreview; 
       <section aria-labelledby="ov-apps">
         <div className="mb-3 flex items-end gap-3">
           <h2 id="ov-apps" className="font-display text-[18px] font-semibold">Applications</h2>
-          <span className="text-[13px] text-text-2">Level {level} · {levelName(level)}</span>
           <button onClick={() => go('/apps')} className="ml-auto text-[13px] font-medium text-brand-text hover:underline">All applications</button>
         </div>
-        <AppGrid apps={ws.apps} preview={preview} level={level} go={go} limit={8} />
+        <AppGrid apps={visibleApps(ws.apps, preview, level)} preview={preview} level={level} go={go} limit={8} />
       </section>
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-labelledby="ov-resp">
           <h2 id="ov-resp" className="mb-3 font-display text-[18px] font-semibold">Professional responsibilities</h2>
+          {preview.mode === 'student' ? (
+            <Card><ul className="list-disc space-y-1 pl-5 text-[13.5px] text-text-2">{ws.responsibilities[level].map((r) => <li key={r}>{r}</li>)}</ul></Card>
+          ) : (
           <ol className="space-y-2">
             {[1, 2, 3, 4, 5].map((lv) => {
               const reach = preview.mode === 'admin' || lv <= acc.maxLevel;
@@ -417,6 +433,7 @@ function Overview({ preview, level, dash, go, isAdmin }: { preview: LabPreview; 
               );
             })}
           </ol>
+          )}
         </section>
         <aside className="space-y-6">
           <section aria-labelledby="ov-scn">
@@ -450,6 +467,11 @@ function HeroStat({ label, value }: { label: string; value: string }) {
 }
 
 // ------------------------------------------------------------------ applications
+/** Students see one flat set: the applications they use at their level (earlier levels included). Admin Preview sees all. */
+function visibleApps(apps: LabApp[], preview: LabPreview, level: number): LabApp[] {
+  return preview.mode === 'admin' ? apps : apps.filter((a) => a.level <= level);
+}
+
 function AppGrid({ apps, preview, level, go, limit }: { apps: LabApp[]; preview: LabPreview; level: number; go: (to: string) => void; limit?: number }) {
   const acc = access(preview, preview.programme);
   const list = limit ? [...apps].sort((a, b) => Number(!!b.open) - Number(!!a.open) || a.level - b.level).slice(0, limit) : apps;
@@ -467,7 +489,6 @@ function AppGrid({ apps, preview, level, go, limit }: { apps: LabApp[]; preview:
               </span>
               <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-semibold leading-snug">{a.name}</div>
-                <div className="text-[12px] text-text-2">From Level {a.level}</div>
               </div>
             </div>
             <p className="mt-2 flex-1 text-[13px] text-text-2">{a.summary}</p>
@@ -492,17 +513,8 @@ function AppsPage({ preview, level, go }: { preview: LabPreview; level: number; 
   return (
     <div className="mx-auto max-w-6xl">
       <PageTitle eyebrow={progOf(preview.programme).workspace} title="My applications"
-        description="Applications for this programme only. Each opens at the level shown; inside an application, features unlock lesson by lesson. Levels are proposed and will be confirmed against the curriculum audit." />
-      {[1, 2, 3, 4, 5].map((lv) => {
-        const apps = ws.apps.filter((a) => a.level === lv);
-        if (!apps.length) return null;
-        return (
-          <section key={lv} className="mb-8">
-            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.1em] text-text-2">Level {lv} · {levelName(lv)}</h2>
-            <AppGrid apps={apps} preview={preview} level={level} go={go} />
-          </section>
-        );
-      })}
+        description={preview.mode === 'admin' ? 'All applications in this programme (Administrator Preview). Students see only the applications for their level.' : 'The applications you use in this workspace. Inside an application, features unlock lesson by lesson.'} />
+      <AppGrid apps={visibleApps(ws.apps, preview, level)} preview={preview} level={level} go={go} />
     </div>
   );
 }
@@ -511,7 +523,7 @@ function AppsPage({ preview, level, go }: { preview: LabPreview; level: number; 
 function ModePage({ mode, preview, level, go }: { mode: PracticeMode; preview: LabPreview; level: number; go: (to: string) => void }) {
   const [label, desc] = MODE_COPY[mode] ?? ['Practice', ''];
   const ws = WORKSPACES[preview.programme];
-  const runnable = ws.apps.filter((a) => a.open);
+  const runnable = visibleApps(ws.apps, preview, level).filter((a) => a.open);
   const acc = access(preview, preview.programme);
   const api = useLab();
   const [resetMsg, setResetMsg] = useState<string | null>(null);
@@ -539,7 +551,7 @@ function ModePage({ mode, preview, level, go }: { mode: PracticeMode; preview: L
                   <a.icon size={18} aria-hidden />
                   <div className="min-w-0 flex-1">
                     <div className="text-[14px] font-semibold">{a.name}: classify a new enquiry</div>
-                    <div className="text-[12.5px] text-text-2">Level {a.level} · {levelName(a.level)} {level < a.level ? '· above the level you are previewing' : ''}</div>
+                    {preview.mode === 'admin' && level < a.level && <div className="text-[12.5px] text-text-2">Above the level you are previewing</div>}
                   </div>
                   {blocked ? <span className="inline-flex items-center gap-1 text-[12.5px] text-text-2"><Lock size={13} aria-hidden />Not available on this package</span>
                     : <Button variant="go" icon={Play} onClick={() => go(`${a.open}~${mode}`)}>Launch in {label}</Button>}
