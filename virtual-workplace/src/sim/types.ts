@@ -157,7 +157,7 @@ export interface Coaching { at: string; key: string; severity: 'info' | 'warn' |
 
 export interface AssessmentResult {
   score: number; passed: boolean; remediation: boolean;
-  categories: { key: string; label: string; weight: number; score: number; checks: { label: string; passed: boolean; detail?: string }[] }[];
+  categories: { key: string; label: string; weight: number; applicable?: boolean; score: number; checks: { label: string; passed: boolean; na?: boolean; detail?: string }[] }[];
   violations: string[];
   strengths: string[]; improvements: string[];
   at: string;

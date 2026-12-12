@@ -104,6 +104,7 @@ function RunHeader() {
   const engine = useSim(); const run = engine.currentRun()!; const t = engine.template(run.data.scenario_key)!;
   const steps = engine.steps(run); const done = steps.filter((s) => s.passed).length;
   const mode = MODES.find((m) => m.key === run.data.mode)!;
+  const sealed = run.data.mode === 'assessment' && !run.data.submitted;
   return (
     <section className="rounded-xl border border-line bg-surface p-4">
       <div className="flex flex-wrap items-start gap-3">
@@ -112,24 +113,29 @@ function RunHeader() {
           <h3 className="text-[17px] font-semibold">{t.title}</h3>
           <p className="text-[13px] text-text-2">{t.programme} · Level {t.level} · {t.module} · {mode.label} mode · seed <code className="rounded bg-surface-2 px-1">{run.data.seed}</code> · started {fmtSim(run.data.started_at)}</p>
         </div>
-        <div className="text-right"><div className="font-display text-[24px] font-semibold leading-none">{done}/{steps.length}</div><div className="text-[12px] text-text-2">steps complete</div></div>
+        {sealed
+          ? <div className="text-right"><div className="font-display text-[24px] font-semibold leading-none">{steps.length}</div><div className="text-[12px] text-text-2">tasks to complete</div></div>
+          : <div className="text-right"><div className="font-display text-[24px] font-semibold leading-none">{done}/{steps.length}</div><div className="text-[12px] text-text-2">steps complete</div></div>}
       </div>
-      <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} aria-label="Scenario progress"><div className="h-full bg-brand" style={{ width: `${(done / Math.max(1, steps.length)) * 100}%` }} /></div>
+      {sealed
+        ? <p className="mt-3 text-[12.5px] text-text-2">Assessment mode: your work is checked when you submit, so no step is marked done or not done until then.</p>
+        : <div className="mt-3 h-2 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={steps.length} aria-valuenow={done} aria-label="Scenario progress"><div className="h-full bg-brand" style={{ width: `${(done / Math.max(1, steps.length)) * 100}%` }} /></div>}
       {run.data.recovery && <p role="alert" className="mt-3 flex items-start gap-2 rounded-lg border border-[color-mix(in_srgb,var(--danger)_40%,transparent)] bg-[color-mix(in_srgb,var(--danger)_8%,transparent)] p-3 text-[13px]"><ShieldAlert size={16} aria-hidden className="mt-0.5 shrink-0 text-danger-text" /><span><strong>Recovery exercise assigned.</strong> {run.data.recovery.reason} Work through the recovery steps below: pause, diagnose, fix, and recover gradually.</span></p>}
     </section>
   );
 }
 
-function StepList({ steps, hints, details }: { steps: ReturnType<typeof evaluateSteps>; hints: boolean; details: boolean }) {
+function StepList({ steps, hints, details, sealed = false }: { steps: ReturnType<typeof evaluateSteps>; hints: boolean; details: boolean; sealed?: boolean }) {
   return (
     <ol className="divide-y divide-line rounded-xl border border-line bg-surface">
       {steps.map((s, i) => (
         <li key={s.key} className="flex items-start gap-3 px-4 py-3">
-          {s.passed ? <CheckCircle2 size={18} aria-label="Done" className="mt-0.5 shrink-0 text-success" /> : <Circle size={18} aria-label="Not done" className="mt-0.5 shrink-0 text-text-3" />}
+          {sealed ? <Circle size={18} aria-label="Checked when you submit" className="mt-0.5 shrink-0 text-text-3" />
+            : s.passed ? <CheckCircle2 size={18} aria-label={s.na ? 'Not needed in this run' : 'Done'} className="mt-0.5 shrink-0 text-success" /> : <Circle size={18} aria-label="Not done" className="mt-0.5 shrink-0 text-text-3" />}
           <div className="min-w-0 flex-1">
             <div className="text-[14px] font-medium">{i + 1}. {s.label} <span className="ml-1 text-[11.5px] font-normal text-text-2">{CATEGORY[s.category].label}</span></div>
-            {details && <div className="text-[12.5px] text-text-2">{s.detail}</div>}
-            {hints && !s.passed && <div className="mt-0.5 flex items-start gap-1 text-[12.5px] text-text-2"><Lightbulb size={13} aria-hidden className="mt-0.5 shrink-0 text-[var(--gold)]" />{s.hint}</div>}
+            {details && !sealed && <div className="text-[12.5px] text-text-2">{s.na ? `Not needed in this run: ${s.detail}` : s.detail}</div>}
+            {hints && !sealed && !s.passed && <div className="mt-0.5 flex items-start gap-1 text-[12.5px] text-text-2"><Lightbulb size={13} aria-hidden className="mt-0.5 shrink-0 text-[var(--gold)]" />{s.hint}</div>}
           </div>
           {s.app !== 'workplace' && <Button size="sm" variant="ghost" onClick={() => openApp(s.app)}>Open {s.app === 'crm' ? 'CRM' : s.app[0].toUpperCase() + s.app.slice(1)}</Button>}
         </li>
@@ -149,8 +155,8 @@ function Steps() {
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <div className="space-y-4">
-        <StepList steps={steps} hints={mode === 'guided'} details={mode !== 'assessment'} />
-        {recovery && <><h3 className="text-[15px] font-semibold">Recovery exercise</h3><StepList steps={recovery} hints={mode === 'guided'} details={mode !== 'assessment'} /></>}
+        <StepList steps={steps} hints={mode === 'guided'} details={mode !== 'assessment'} sealed={mode === 'assessment' && !run.data.submitted} />
+        {recovery && <><h3 className="text-[15px] font-semibold">Recovery exercise</h3><StepList steps={recovery} hints={mode === 'guided'} details={mode !== 'assessment'} sealed={mode === 'assessment' && !run.data.submitted} /></>}
       </div>
       <aside className="space-y-4">
         <section className="rounded-xl border border-line bg-surface p-4 text-[13px]">
@@ -212,9 +218,9 @@ function Assessment() {
             </div>
             {res.categories.map((c) => (
               <div key={c.key} className="rounded-xl border border-line bg-surface p-4">
-                <div className="flex items-center justify-between text-[13.5px]"><span className="font-semibold">{c.label} <span className="font-normal text-text-2">({c.weight}%)</span></span><span className="font-semibold">{c.score}/100</span></div>
+                <div className="flex items-center justify-between text-[13.5px]"><span className="font-semibold">{c.label} <span className="font-normal text-text-2">({c.applicable === false ? 'not assessed in this task' : `${c.weight}%`})</span></span><span className="font-semibold">{c.applicable === false ? '–' : `${c.score}/100`}</span></div>
                 <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-surface-2"><div className="h-full bg-brand" style={{ width: `${c.score}%` }} /></div>
-                <ul className="mt-2 space-y-0.5 text-[12.5px]">{c.checks.map((x) => <li key={x.label} className={x.passed ? 'text-text-2' : ''}>{x.passed ? '✓' : '○'} {x.label}{!x.passed && x.detail ? `: ${x.detail}` : ''}</li>)}</ul>
+                <ul className="mt-2 space-y-0.5 text-[12.5px]">{c.checks.map((x) => <li key={x.label} className={x.passed ? 'text-text-2' : ''}>{x.na ? '–' : x.passed ? '✓' : '○'} {x.label}{x.na ? ' (not needed in this run)' : !x.passed && x.detail ? `: ${x.detail}` : ''}</li>)}</ul>
               </div>
             ))}
             {res.violations.length > 0 && <div role="alert" className="rounded-xl border border-[color-mix(in_srgb,var(--danger)_45%,transparent)] bg-surface p-4 text-[13px]"><h4 className="font-semibold">Compliance violations</h4><ul className="list-disc pl-4">{res.violations.map((v) => <li key={v}>{v}</li>)}</ul></div>}

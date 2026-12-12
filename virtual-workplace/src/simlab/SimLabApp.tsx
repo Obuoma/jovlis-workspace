@@ -149,7 +149,7 @@ function SimLabShell() {
   } else if (r === '/performance') { title = 'Performance'; page = <Performance dash={dash} />; }
   else if (r === '/competencies') { title = 'Competencies'; page = <Competencies dash={dash} />; }
   else if (r === '/status') { title = 'Implementation status'; page = <StatusMatrix />; }
-  else if (r === '/scenarios') { title = 'Scenarios'; page = <ScenarioCentre isAdmin={isAdmin} />; }
+  else if (r === '/scenarios') { title = 'Scenarios'; page = <ScenarioCentre isAdmin={isAdmin && view.mode === 'admin'} />; }
   else if (!appRoute) { title = NAV.flatMap((g) => g.items).find((i) => i.to === r)?.label ?? 'Simulation Lab'; page = <Planned title={title} />; }
 
   return (

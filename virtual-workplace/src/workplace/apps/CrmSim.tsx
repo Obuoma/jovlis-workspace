@@ -20,6 +20,7 @@ import { authStatus, mailboxAgeDays, MODEL_NOTE, requiredRecords, warmupLimit } 
 import { consentOptOuts, mergeAll, suppressFromCsv, suppressOptOuts } from '../../sim/ops';
 import type { Campaign, DnsRecord, EmailTemplate, Persona, ReplyEval, RuleOp, Segment, SegmentRule, StepType, TemplateVariant, WfExec, WfStep, Workflow } from '../../sim/types';
 import { fmtSim } from '../../sim/ui/Scenarios';
+import { campaignMetrics, pctOf, variantMetrics } from '../../sim/metrics';
 
 const Scroll = ({ children }: { children: React.ReactNode }) => <div className="scroll-thin min-h-0 flex-1 overflow-y-auto p-4">{children}</div>;
 const Head = ({ title, sub, children }: { title: string; sub?: string; children?: React.ReactNode }) => (
@@ -31,7 +32,6 @@ const Box = ({ title, children, className }: { title?: string; children: React.R
 const Sev = ({ s }: { s: 'high' | 'medium' | 'low' | 'bad' | 'warn' | 'ok' }) => s === 'ok' ? <CheckCircle2 size={14} aria-label="OK" className="mt-0.5 shrink-0 text-success" /> : <AlertTriangle size={14} aria-label={s === 'high' || s === 'bad' ? 'Serious' : 'Warning'} className={cx('mt-0.5 shrink-0', s === 'high' || s === 'bad' ? 'text-danger-text' : 'text-[var(--gold)]')} />;
 /** email HTML as text that keeps its paragraphs and line breaks */
 const plain = (html: string) => html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*/gi, '\n\n').split('\n').map((l) => htmlToText(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
-const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '0%');
 
 // ------------------------------------------------------------------ data quality
 export function DataQualityView({ onDuplicates }: { onDuplicates: () => void }) {
@@ -332,7 +332,7 @@ export function CampaignsView() {
       <Head title="Campaigns" sub="Simulated sending: no real email is sent.">{!ws.workspace.locked && <Button size="sm" variant="primary" icon={Plus} onClick={() => setCreate(true)}>New campaign</Button>}</Head>
       <Scroll>
         {!list.length ? <Empty icon={Megaphone} title="No campaigns yet" body="A campaign sends a workflow to a segment from your mailbox, within a daily limit." /> : list.map((c) => (
-          <Box key={c.id}><div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><div className="font-semibold">{c.data.name}</div><div className="text-text-2">{c.data.status}{c.data.launched_at ? ` · launched ${fmtSim(c.data.launched_at)}` : ''} · {c.data.deliveries.filter((d) => ['inbox', 'spam', 'bounce_hard', 'bounce_soft'].includes(d.outcome)).length} sent · daily limit {c.data.daily_limit}</div></div>
+          <Box key={c.id}><div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1"><div className="font-semibold">{c.data.name}</div><div className="text-text-2">{c.data.status}{c.data.launched_at ? ` · launched ${fmtSim(c.data.launched_at)}` : ''} · {campaignMetrics(c.data.deliveries).emailsSent} emails sent · daily limit {c.data.daily_limit}</div></div>
             {c.data.status === 'restricted' && <Pill className="border-[var(--danger)] text-danger-text">Restricted</Pill>}<Button size="sm" variant="ghost" onClick={() => setOpen(c.id)}>Open</Button></div></Box>
         ))}
       </Scroll>
@@ -366,12 +366,9 @@ function CampaignDetail({ id, onBack }: { id: string; onBack: () => void }) {
   const [tab, setTab] = useState<'performance' | 'diagnostics' | 'activity'>('performance');
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => { void ws.log([{ app: 'crm', type: tab === 'diagnostics' ? 'sim.diagnostics_viewed' : tab === 'performance' ? 'sim.report_viewed' : 'crm.campaign_viewed', record_id: id, summary: `Opened campaign ${tab}` }]); }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
-  const dl = c.data.deliveries;
-  const sent = dl.filter((d) => ['inbox', 'spam', 'bounce_hard', 'bounce_soft'].includes(d.outcome));
-  const by = (o: string) => dl.filter((d) => d.outcome === o).length;
-  const responded = sent.filter((d) => d.response && d.response !== 'out_of_office');
-  const variants = [...new Set(sent.map((d) => d.variant))].sort();
-  const intents = Object.entries(responded.reduce<Record<string, number>>((a, d) => ({ ...a, [d.response!]: (a[d.response!] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]);
+  const m = campaignMetrics(c.data.deliveries);
+  const variants = variantMetrics(c.data.deliveries);
+  const intents = m.responsesByType;
   const locked = ws.workspace.locked;
   return (
     <>
@@ -387,9 +384,9 @@ function CampaignDetail({ id, onBack }: { id: string; onBack: () => void }) {
         <nav className="mb-3 flex gap-1 border-b border-line">{(['performance', 'diagnostics', 'activity'] as const).map((k) => <button key={k} onClick={() => setTab(k)} className={cx('-mb-px border-b-2 px-3 py-1.5 text-[13.5px] capitalize', tab === k ? 'border-brand font-semibold' : 'border-transparent text-text-2')}>{k}</button>)}</nav>
         {tab === 'performance' && (
           <>
-            <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-6">{[['Sent', sent.length], ['Inbox', by('inbox')], ['Spam folder', by('spam')], ['Bounced', by('bounce_hard') + by('bounce_soft')], ['Held (limit)', by('throttled')], ['Replies', responded.length]].map(([l, v]) => <div key={l as string} className="rounded-lg border border-line bg-surface p-3"><div className="font-display text-[22px] font-semibold">{v as number}</div><div className="text-[12px] text-text-2">{l as string}</div></div>)}</div>
-            <Box title="Rates"><p>Inbox placement {pct(by('inbox'), sent.length)} · bounce rate {pct(by('bounce_hard'), sent.length)} · reply rate {pct(responded.length, sent.length)} · opt-outs {responded.filter((d) => d.response === 'unsubscribe' || d.response === 'complaint').length}</p><p className="mt-1 text-[12px] text-text-2">Opens are not shown: in a real inbox they are unreliable, so this simulation measures replies.</p></Box>
-            {variants.length > 1 && <Box title="A/B test"><table className="w-full text-left text-[13px]"><thead className="text-text-2"><tr><th>Variant</th><th>Sent</th><th>Replies</th><th>Positive</th><th>Reply rate</th></tr></thead><tbody>{variants.map((v) => { const s = sent.filter((d) => d.variant === v); const r = s.filter((d) => d.response && d.response !== 'out_of_office'); const pos = r.filter((d) => ['positive_interest', 'appointment_request', 'info_request'].includes(d.response!)); return <tr key={v} className="border-t border-line"><td>{v}</td><td>{s.length}</td><td>{r.length}</td><td>{pos.length}</td><td>{pct(r.length, s.length)}</td></tr>; })}</tbody></table><p className="mt-1 text-[12px] text-text-2">Small samples: treat a difference of a few replies as noise, not proof.</p></Box>}
+            <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-6">{[['Emails sent', m.emailsSent], ['Inbox', m.inbox], ['Spam folder', m.spam], ['Bounced', m.bounced], ['Held (limit)', m.held], ['People who replied', m.contactsReplied]].map(([l, v]) => <div key={l as string} className="rounded-lg border border-line bg-surface p-3"><div className="font-display text-[22px] font-semibold">{v as number}</div><div className="text-[12px] text-text-2">{l as string}</div></div>)}</div>
+            <Box title="Rates"><p>Inbox placement {pctOf(m.inboxPlacement)} of delivered · bounce rate {pctOf(m.bounceRate)} of emails sent ({m.hardBounced} hard, {m.softBounced} soft) · reply rate {pctOf(m.replyRate)} ({m.contactsReplied} of {m.contactsReached} people reached) · opt-outs {m.optOuts}{m.outOfOffice ? ` · ${m.outOfOffice} out-of-office` : ''}{m.blocked ? ` · ${m.blocked} blocked before sending` : ''}</p><p className="mt-1 text-[12px] text-text-2">Rates count people, not emails, so a second workflow email does not change the reply rate. Opens are not shown: in a real inbox they are unreliable, so this simulation measures replies.</p></Box>
+            {variants.length > 1 && <Box title="A/B test"><table className="w-full text-left text-[13px]"><thead className="text-text-2"><tr><th>Variant</th><th>People reached</th><th>Replied</th><th>Positive</th><th>Reply rate</th></tr></thead><tbody>{variants.map((v) => <tr key={v.variant} className="border-t border-line"><td>{v.variant}</td><td>{v.reached}</td><td>{v.replied}</td><td>{v.positive}</td><td>{pctOf(v.replyRate)}</td></tr>)}</tbody></table><p className="mt-1 text-[12px] text-text-2">Small samples: treat a difference of a few replies as noise, not proof.</p></Box>}
             <Box title="Responses by type">{intents.length ? <ul className="grid gap-1 sm:grid-cols-2">{intents.map(([k, n]) => <li key={k}>{k.replace(/_/g, ' ')}: <strong>{n}</strong></li>)}</ul> : <p className="text-text-2">No replies yet. Advance the clock to let business time pass.</p>}</Box>
           </>
         )}
@@ -399,7 +396,7 @@ function CampaignDetail({ id, onBack }: { id: string; onBack: () => void }) {
             <p className="text-[12px] text-text-2">{MODEL_NOTE}</p>
           </>
         )}
-        {tab === 'activity' && <Box><ul className="max-h-[480px] space-y-1 overflow-y-auto text-[12.5px]">{[...dl].reverse().slice(0, 150).map((d, i) => <li key={i}>{fmtSim(d.at)} · {d.email} · {d.outcome.replace(/_/g, ' ')}{d.response ? ` · replied: ${d.response.replace(/_/g, ' ')}` : ''}</li>)}</ul></Box>}
+        {tab === 'activity' && <Box><ul className="max-h-[480px] space-y-1 overflow-y-auto text-[12.5px]">{[...c.data.deliveries].reverse().slice(0, 150).map((d, i) => <li key={i}>{fmtSim(d.at)} · {d.email} · {d.outcome.replace(/_/g, ' ')}{d.response ? ` · replied: ${d.response.replace(/_/g, ' ')}` : ''}</li>)}</ul></Box>}
       </Scroll>
     </>
   );

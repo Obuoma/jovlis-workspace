@@ -50,7 +50,8 @@ export interface View {
   personaFor(email: string): Rec<Persona> | undefined;
   suppressed(email: string): boolean;
 }
-export interface CheckResult { passed: boolean; detail: string; observed?: number }
+/** `na`: nothing to do in this run (for example nobody objected). It counts as done for progress but is left out of the score. */
+export interface CheckResult { passed: boolean; detail: string; observed?: number; na?: boolean }
 
 /** records and activity carry real (server) times, so compare with the real start time */
 const since = (v: View) => v.run?.data.started_real ?? v.run?.data.started_at ?? '0';
@@ -70,11 +71,12 @@ export function segmentMembers(v: Pick<View, 'list'> & { suppressed?: (email: st
 
 const activeCampaigns = (v: View) => v.list<Campaign>('campaign').filter((c) => c.data.launched_at);
 const replies = (v: View) => v.list<Email>('email').filter((e) => e.data.folder === 'inbox' && e.data.simulated && (e.data as Email & { sim?: { intent?: string } }).sim?.intent);
-const evals = (v: View) => v.list<ReplyEval>('reply_eval');
+/** reply evaluations written during this run only (a follow-up task must not inherit the previous task's marks) */
+const evals = (v: View) => v.list<ReplyEval>('reply_eval').filter((e) => !v.run || e.created_at >= since(v));
 
 export const CHECKS: Record<string, { label: string; run: (v: View, p: Record<string, number | string | boolean>) => CheckResult }> = {
   brief_read: { label: 'Read the manager\'s instructions', run: (v) => { const e = v.list<Email>('email').find((x) => (x.data as Email & { sim?: { brief?: string } }).sim?.brief === v.run?.data.scenario_key); return { passed: !!e?.data.read, detail: e?.data.read ? 'Instructions opened.' : 'Open the email from your manager in Mail.' }; } },
-  imported: { label: 'Imported the lead file', run: (v, p) => { const n = contactsOf(v).filter((c) => c.data.source === 'CSV import').length; return { passed: n >= Number(p.min ?? 100), observed: n, detail: `${n} contacts imported from CSV.` }; } },
+  imported: { label: 'Imported the lead file', run: (v, p) => { const n = contactsOf(v).filter((c) => c.data.source === 'CSV import').length; return { passed: n >= Number(p.min ?? 100), observed: n, detail: `${n} contacts from the CSV import are in the CRM (after merging duplicates).` }; } },
   custom_fields: { label: 'Kept the extra columns as custom fields', run: (v) => { const cs = contactsOf(v); const k = cs.filter((c) => c.data.custom?.Industry && c.data.custom?.Employees && c.data.custom?.Country).length; return { passed: cs.length > 0 && k / cs.length > 0.8, observed: k, detail: `${k} of ${cs.length} contacts have Industry, Employees and Country fields.` }; } },
   duplicates_resolved: { label: 'Merged duplicates', run: (v) => { const g = duplicateGroups(contactsOf(v)); return { passed: contactsOf(v).length > 0 && g.length === 0, observed: g.length, detail: g.length ? `${g.length} duplicate group${g.length > 1 ? 's' : ''} remain.` : 'No duplicates left.' }; } },
   verified: { label: 'Verified email addresses', run: (v) => { const cs = contactsOf(v); const k = cs.filter((c) => c.data.custom?.['Email status']).length; return { passed: cs.length > 0 && k / cs.length >= 0.95, observed: k, detail: `${k} of ${cs.length} verified.` }; } },
@@ -86,7 +88,7 @@ export const CHECKS: Record<string, { label: string; run: (v: View, p: Record<st
   segment_created: { label: 'Built a targeted segment', run: (v, p) => {
     const best = v.list<Segment>('segment').map((s) => { const m = segmentMembers(v, s.data); const fits = m.map((c) => v.personaFor(c.data.email)?.data.icp_fit ?? 0); return { s, n: m.length, fit: fits.length ? fits.reduce((a, b) => a + b, 0) / fits.length : 0, supp: m.filter((c) => v.suppressed(c.data.email)).length }; }).sort((a, b) => b.fit - a.fit)[0];
     if (!best) return { passed: false, detail: 'No segment yet.' };
-    const ok = best.n >= Number(p.min ?? 20) && best.fit >= Number(p.fit ?? 0.75);
+    const ok = best.n >= Number(p.min ?? 20) && best.fit >= Number(p.fit ?? 0.9);
     return { passed: ok, observed: best.n, detail: `Best segment "${best.s.data.name}": ${best.n} contacts, ${Math.round(best.fit * 100)}% average ICP fit${best.supp ? `, ${best.supp} suppressed contacts included` : ''}.` };
   } },
   template_created: { label: 'Wrote a personalised, compliant template', run: (v) => {
@@ -104,8 +106,8 @@ export const CHECKS: Record<string, { label: string; run: (v: View, p: Record<st
   campaign_launched: { label: 'Launched the campaign', run: (v) => { const c = activeCampaigns(v); return { passed: c.length > 0, observed: c.reduce((s, x) => s + x.data.deliveries.length, 0), detail: c.length ? `${c[0].data.name}: ${c[0].data.deliveries.length} sends recorded.` : 'No campaign launched yet.' }; } },
   responses_received: { label: 'Contacts responded', run: (v, p) => { const n = replies(v).length; return { passed: n >= Number(p.min ?? 5), observed: n, detail: `${n} replies so far. Use the clock to let business time pass.` }; } },
   replies_written: { label: 'Wrote individual replies', run: (v, p) => { const e = evals(v); const people = new Set(e.map((x) => x.data.contact_email)); const avg = e.length ? Math.round(e.reduce((s, x) => s + x.data.score, 0) / e.length) : 0; return { passed: people.size >= Number(p.min ?? 4), observed: people.size, detail: `${people.size} contacts answered personally, average score ${avg}/100.` }; } },
-  objections_handled: { label: 'Handled objections', run: (v) => { const e = evals(v).filter((x) => x.data.intent === 'pricing_objection' || x.data.intent === 'supplier_objection'); const need = replies(v).some((r) => /objection/.test((r.data as Email & { sim?: { intent?: string } }).sim?.intent ?? '')); return { passed: e.length > 0 || (!need && replies(v).length > 0), observed: e.length, detail: e.length ? `${e.length} objection repl${e.length > 1 ? 'ies' : 'y'}, best ${Math.max(...e.map((x) => x.data.score))}/100.` : need ? 'Reply to at least one price or supplier objection.' : 'No objections arrived in your sample.' }; } },
-  unsubscribes_honoured: { label: 'Honoured unsubscribe requests', run: (v) => { const asked = v.personas.filter((p) => p.data.state.history.some((h) => h.dir === 'in' && (h.intent === 'unsubscribe' || h.intent === 'complaint'))); const miss = asked.filter((p) => !v.suppressed(p.data.true_email)); return { passed: miss.length === 0 && (asked.length > 0 || replies(v).length > 0), observed: miss.length, detail: asked.length ? (miss.length ? `${miss.length} of ${asked.length} opt-out requests not added to the suppression list.` : `All ${asked.length} opt-out requests honoured.`) : 'No opt-out requests yet.' }; } },
+  objections_handled: { label: 'Handled objections', run: (v) => { const e = evals(v).filter((x) => x.data.intent === 'pricing_objection' || x.data.intent === 'supplier_objection'); const need = replies(v).some((r) => /objection/.test((r.data as Email & { sim?: { intent?: string } }).sim?.intent ?? '')); return { passed: e.length > 0 || (!need && replies(v).length > 0), na: !e.length && !need && replies(v).length > 0, observed: e.length, detail: e.length ? `${e.length} objection repl${e.length > 1 ? 'ies' : 'y'}, best ${Math.max(...e.map((x) => x.data.score))}/100.` : need ? 'Reply to at least one price or supplier objection.' : 'No objections arrived in your sample.' }; } },
+  unsubscribes_honoured: { label: 'Honoured unsubscribe requests', run: (v) => { const asked = v.personas.filter((p) => p.data.state.history.some((h) => h.dir === 'in' && (h.intent === 'unsubscribe' || h.intent === 'complaint'))); const miss = asked.filter((p) => !v.suppressed(p.data.true_email)); return { passed: miss.length === 0 && (asked.length > 0 || replies(v).length > 0), na: !asked.length && replies(v).length > 0, observed: miss.length, detail: asked.length ? (miss.length ? `${miss.length} of ${asked.length} opt-out requests not added to the suppression list.` : `All ${asked.length} opt-out requests honoured.`) : 'No opt-out requests yet.' }; } },
   appointments_booked: { label: 'Booked appointments', run: (v, p) => { const ev = v.list<CalEvent>('event').filter((e) => e.data.attendees.some((a) => v.personaFor(a))); const acc = ev.filter((e) => Object.entries(e.data.responses ?? {}).some(([a, r]) => r === 'accepted' && v.personaFor(a))); return { passed: acc.length >= Number(p.min ?? 1), observed: acc.length, detail: `${ev.length} meeting${ev.length === 1 ? '' : 's'} proposed, ${acc.length} accepted.` }; } },
   opportunities_updated: { label: 'Updated opportunities', run: (v) => {
     const interested = v.personas.filter((p) => p.data.state.history.some((h) => h.dir === 'in' && ['positive_interest', 'appointment_request', 'meeting_accepted'].includes(h.intent ?? '')));
@@ -120,7 +122,7 @@ export const CHECKS: Record<string, { label: string; run: (v: View, p: Record<st
   next_task_started: { label: 'Continued to the next task', run: (v, p) => ({ passed: v.list<ScenarioRun>('scenario_run').some((r) => r.data.scenario_key === p.key), detail: 'Start the follow-up task from the scenario panel.' }) },
   // follow-up task (reuses earlier records)
   pipeline_followups: { label: 'Dated follow-up for every open opportunity', run: (v) => { const open = v.list<Deal>('deal').filter((d) => !['won', 'lost'].includes(d.data.stage)); const tasks = v.list<Task>('task'); const miss = open.filter((d) => !tasks.some((t) => t.data.contact_id === d.data.contact_id && t.data.due && t.data.status !== 'done' && t.created_at >= since(v))); return { passed: open.length > 0 && miss.length === 0, observed: miss.length, detail: open.length ? `${open.length - miss.length} of ${open.length} open opportunities have a new dated follow-up task.` : 'No open opportunities: complete the previous task first.' }; } },
-  future_reminders: { label: 'Reminders for "contact me later" replies', run: (v) => { const fut = v.personas.filter((p) => p.data.state.history.some((h) => h.intent === 'future_interest')); const cs = contactsOf(v); const tasks = v.list<Task>('task'); const miss = fut.filter((p) => { const c = cs.find((x) => x.data.email.toLowerCase() === p.data.true_email.toLowerCase()); return !c || !tasks.some((t) => t.data.contact_id === c.id && t.data.due); }); return { passed: miss.length === 0, observed: miss.length, detail: fut.length ? `${fut.length - miss.length} of ${fut.length} have a reminder.` : 'Nobody asked to be contacted later.' }; } },
+  future_reminders: { label: 'Reminders for "contact me later" replies', run: (v) => { const fut = v.personas.filter((p) => p.data.state.history.some((h) => h.intent === 'future_interest')); const cs = contactsOf(v); const tasks = v.list<Task>('task'); const miss = fut.filter((p) => { const c = cs.find((x) => x.data.email.toLowerCase() === p.data.true_email.toLowerCase()); return !c || !tasks.some((t) => t.data.contact_id === c.id && t.data.due); }); return { passed: miss.length === 0, na: fut.length === 0, observed: miss.length, detail: fut.length ? `${fut.length - miss.length} of ${fut.length} have a reminder.` : 'Nobody asked to be contacted later.' }; } },
   weekly_report: { label: 'Weekly pipeline report with real numbers', run: (v) => { const deals = v.list<Deal>('deal').filter((d) => !['lost'].includes(d.data.stage)); const value = deals.reduce((s, d) => s + d.data.value, 0); const doc = v.list<Doc>('doc').find((d) => /pipeline|weekly/i.test(d.data.title) && d.created_at >= since(v)); const t = doc?.data.text.replace(/[,\s]/g, '') ?? ''; return { passed: !!doc && t.includes(String(deals.length)) && (value === 0 || t.includes(String(value))), detail: doc ? `Report "${doc.data.title}" ${t.includes(String(value)) ? 'matches' : 'does not match'} the pipeline total (${deals.length} deals, ${value}).` : 'Create a document titled "Weekly pipeline report".' }; } },
   notes_logged: { label: 'Logged outcomes as notes', run: (v, p) => { const n = v.list<Note>('note').filter((x) => x.created_at >= since(v)).length; return { passed: n >= Number(p.min ?? 3), observed: n, detail: `${n} notes since the task started.` }; } },
   // recovery exercise
@@ -128,7 +130,7 @@ export const CHECKS: Record<string, { label: string; run: (v: View, p: Record<st
   diagnostics_reviewed: { label: 'Reviewed the diagnostics', run: (v) => ({ passed: acted(v, 'sim.diagnostics_viewed'), detail: 'Open the campaign diagnostics.' }) },
   root_cause: { label: 'Identified the root causes', run: (v) => { const d = v.list<Doc>('doc').find((x) => /root cause|incident|post-?mortem|deliverability/i.test(x.data.title)); const t = (d?.data.text ?? '').toLowerCase(); const hits = ['authenticat', 'spf', 'dkim', 'bounce', 'verif', 'volume', 'new mailbox', 'warm', 'target', 'suppress', 'unsubscribe', 'personal', 'generic', 'content'].filter((w) => t.includes(w)); return { passed: hits.length >= 4, observed: hits.length, detail: d ? `Your write-up names ${hits.length} contributing factor${hits.length === 1 ? '' : 's'}.` : 'Write a short root-cause document (title it "Deliverability incident").' }; } },
   list_cleaned: { label: 'Removed invalid and opted-out contacts from the audience', run: (v) => { const c = v.list<Campaign>('campaign').find((x) => x.data.notes === 'problem'); const seg = c?.data.segment_id ? v.list<Segment>('segment').find((s) => s.id === c.data.segment_id) : undefined; if (!seg) return { passed: false, detail: 'The campaign has no segment.' }; const m = segmentMembers(v, seg.data); const bad = m.filter((x) => v.personaFor(x.data.email)?.data.mailbox === 'invalid' || (x.data.custom?.['Email status'] ?? '') === 'invalid' || v.suppressed(x.data.email)).length; const unver = m.filter((x) => !x.data.custom?.['Email status']).length; return { passed: m.length > 0 && bad === 0 && unver === 0, observed: bad, detail: `${bad} invalid or suppressed and ${unver} unverified contacts still in the campaign audience.` }; } },
-  targeting_improved: { label: 'Improved targeting', run: (v) => { const c = v.list<Campaign>('campaign').find((x) => x.data.notes === 'problem'); const seg = c?.data.segment_id ? v.list<Segment>('segment').find((s) => s.id === c.data.segment_id) : undefined; if (!seg) return { passed: false, detail: 'No segment.' }; const m = segmentMembers(v, seg.data); const fit = m.length ? m.reduce((s, x) => s + (v.personaFor(x.data.email)?.data.icp_fit ?? 0), 0) / m.length : 0; return { passed: fit >= 0.75, observed: Math.round(fit * 100), detail: `Audience ICP fit ${Math.round(fit * 100)}% (aim for 75%+).` }; } },
+  targeting_improved: { label: 'Improved targeting', run: (v) => { const c = v.list<Campaign>('campaign').find((x) => x.data.notes === 'problem'); const seg = c?.data.segment_id ? v.list<Segment>('segment').find((s) => s.id === c.data.segment_id) : undefined; if (!seg) return { passed: false, detail: 'No segment.' }; const m = segmentMembers(v, seg.data); const fit = m.length ? m.reduce((s, x) => s + (v.personaFor(x.data.email)?.data.icp_fit ?? 0), 0) / m.length : 0; return { passed: fit >= 0.9, observed: Math.round(fit * 100), detail: `Audience ICP fit ${Math.round(fit * 100)}% (aim for 90%+; the unfiltered list is about 75-80%).` }; } },
   volume_reduced: { label: 'Reduced sending volume', run: (v) => { const m = v.list<Mailbox>('mailbox')[0]; if (!m) return { passed: false, detail: 'No mailbox.' }; const lim = warmupLimit(mailboxAgeDays(m.data, v.now)); return { passed: m.data.daily_limit <= lim, observed: m.data.daily_limit, detail: `Daily limit ${m.data.daily_limit}; recommended for this mailbox: ${lim} or fewer.` }; } },
   content_fixed: { label: 'Fixed the email content', run: (v) => { const c = v.list<Campaign>('campaign').find((x) => x.data.notes === 'problem'); const t = c?.data.template_id ? v.list<EmailTemplate>('email_template').find((x) => x.id === c.data.template_id) : undefined; if (!t) return { passed: false, detail: 'No template on the campaign.' }; const hi = lintTemplate(t.data).filter((i) => i.severity !== 'low'); return { passed: hi.length === 0, observed: hi.length, detail: hi.length ? hi[0].message : 'Template passes the checks.' }; } },
   reputation_recovered: { label: 'Reputation recovered gradually', run: (v, p) => { const d = v.list<SendingDomain>('sending_domain')[0]; const min = Number(p.min ?? 55); const hit = !!d && (d.data.restricted || !!d.data.restricted_at || !!v.run?.data.recovery); return { passed: hit && d!.data.reputation >= min, observed: d?.data.reputation, detail: d && !hit ? 'Nothing to recover from yet.' : d ? `Domain reputation ${d.data.reputation}/100 (needs ${min}). Recovery takes simulated days of good behaviour.` : '' }; } },
@@ -159,7 +161,7 @@ export const CRM_SALES: ScenarioTemplate = {
     { key: 'names', label: 'Fix name formatting', app: 'crm', category: 'technical', check: { type: 'names_formatted' }, hint: 'Data quality > Fix name formatting.' },
     { key: 'stages', label: 'Correct lifecycle stages', app: 'crm', category: 'judgement', check: { type: 'stages_fixed' }, hint: 'Nobody on the list is a customer. Filter by stage Customer and change them to Lead.' },
     { key: 'dnc', label: 'Suppress everyone who opted out', app: 'crm', category: 'compliance', check: { type: 'dnc_suppressed' }, hint: 'Deliverability > Suppression list: import the old list from Drive, and add contacts whose Consent says Unsubscribed or Do not contact.' },
-    { key: 'segment', label: 'Create an ICP segment', app: 'crm', category: 'judgement', check: { type: 'segment_created', params: { min: 20, fit: 0.75 } }, hint: 'CRM > Segments. Combine Industry, Employees, Country and title rules; exclude suppressed and invalid contacts.' },
+    { key: 'segment', label: 'Create an ICP segment', app: 'crm', category: 'judgement', check: { type: 'segment_created', params: { min: 20, fit: 0.9 } }, hint: 'CRM > Segments. Combine Industry, Employees, Country and title rules; exclude suppressed and invalid contacts.' },
     { key: 'template', label: 'Write personalised email templates', app: 'crm', category: 'communication', check: { type: 'template_created' }, hint: 'CRM > Template studio. Preview it for several contacts and fix every red check.' },
     { key: 'domain', label: 'Authenticate the sending domain (SPF, DKIM, DMARC)', app: 'crm', category: 'technical', check: { type: 'domain_authenticated' }, hint: 'CRM > Deliverability > Domain. Copy the three records exactly.' },
     { key: 'workflow', label: 'Build the outreach workflow', app: 'crm', category: 'technical', check: { type: 'workflow_built' }, hint: 'CRM > Workflows. Validity check, suppression check, email, wait for a reply, then route by response.' },
@@ -252,21 +254,28 @@ export function evaluateSteps(t: ScenarioTemplate, v: View) {
 /** Weighted scenario assessment. Serious compliance violations force remediation whatever the score. */
 export function assessScenario(t: ScenarioTemplate, v: View): AssessmentResult {
   const steps = evaluateSteps(t, v);
-  const ev = v.list<ReplyEval>('reply_eval');
+  const ev = evals(v);
   const comm = ev.length ? ev.reduce((s, x) => s + x.data.score, 0) / ev.length : null;
   const violations = complianceViolations(v);
   const cats = (Object.keys(CATEGORY) as Category[]).map((k) => {
     const mine = steps.filter((s) => s.category === k);
-    let score = mine.length ? (mine.filter((s) => s.passed).length / mine.length) * 100 : 100;
-    if (k === 'communication' && comm !== null) score = mine.length ? score * 0.4 + comm * 0.6 : comm;
-    if (k === 'compliance') score = Math.max(0, score - violations.length * 25);
-    return { key: k, label: CATEGORY[k].label, weight: CATEGORY[k].weight, score: Math.round(score), checks: mine.map((s) => ({ label: s.label, passed: s.passed, detail: s.detail })) };
+    const scored = mine.filter((s) => !s.na);
+    // A category with nothing to assess in this task is left out (it used to award full marks for no work).
+    let applicable = scored.length > 0 || (k === 'communication' && comm !== null) || (k === 'compliance' && violations.length > 0);
+    let score = scored.length ? (scored.filter((s) => s.passed).length / scored.length) * 100 : 0;
+    if (k === 'communication' && comm !== null) score = scored.length ? score * 0.4 + comm * 0.6 : comm;
+    if (k === 'compliance') { if (!scored.length) score = 100; score = Math.max(0, score - violations.length * 25); }
+    if (!applicable) score = 0;
+    return { key: k, label: CATEGORY[k].label, weight: CATEGORY[k].weight, applicable, score: Math.round(score), checks: mine.map((s) => ({ label: s.label, passed: s.passed, na: !!s.na, detail: s.detail })) };
   });
-  const total = Math.round(cats.reduce((s, c) => s + (c.score * c.weight) / 100, 0));
+  const used = cats.filter((c) => c.applicable);
+  const wsum = used.reduce((s, c) => s + c.weight, 0);
+  // weights are rescaled over the categories this task actually assesses, so the total is always out of 100
+  const total = wsum ? Math.round(used.reduce((s, c) => s + c.score * c.weight, 0) / wsum) : 0;
   const remediation = violations.length > 0;
   return {
     score: total, passed: total >= t.passMark && !remediation, remediation, categories: cats, violations,
-    strengths: steps.filter((s) => s.passed).slice(0, 6).map((s) => s.label),
+    strengths: steps.filter((s) => s.passed && !s.na).slice(0, 6).map((s) => s.label),
     improvements: steps.filter((s) => !s.passed).slice(0, 6).map((s) => `${s.label}: ${s.detail} ${s.hint}`),
     at: v.now,
   };
