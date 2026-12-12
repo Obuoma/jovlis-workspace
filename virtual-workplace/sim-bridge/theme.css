@@ -1,0 +1,102 @@
+/* JOVLIS Lab theme for the original Simulation Lab.
+   Maps the original workspace variables onto the approved lab.jovlis.org tokens (src/styles/tokens.css):
+   Porcelain / Obsidian surfaces, Royal Blue primary, Signature Gold, Brand Green, programme accents,
+   Plus Jakarta Sans display, Inter body, JetBrains Mono numbers. No purple/indigo chrome. */
+@font-face { font-family: 'Inter Variable'; font-style: normal; font-display: swap; font-weight: 100 900; src: url(fonts/inter-latin-wght-normal.woff2) format('woff2-variations'); }
+@font-face { font-family: 'Plus Jakarta Sans Variable'; font-style: normal; font-display: swap; font-weight: 200 800; src: url(fonts/plus-jakarta-sans-latin-wght-normal.woff2) format('woff2-variations'); }
+@font-face { font-family: 'JetBrains Mono Variable'; font-style: normal; font-display: swap; font-weight: 100 800; src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2-variations'); }
+
+:root.jl,
+:root.jl .hub, :root.jl .lc, :root.jl .topbar, :root.jl .dock, :root.jl .statusbar,
+:root.jl #jw-app[data-screen="hub"], :root.jl #jw-app[data-screen="launcher"] {
+  --jl-brand: #0054c7; --jl-brand-text: #0054c7; --jl-gold: #ffc400; --jl-gold-text: #7a5600; --jl-green: #39d000; --jl-green-text: #2f7d00; --jl-navy: #081426;
+  --jl-prog-va: #0369a1; --jl-prog-sa: #3f6212; --jl-prog-dm: #6d28d9; --jl-prog-cr: #0f766e; --jl-prog-ai: #92400e;
+  --indigo: var(--jl-brand); --indigo-d: #00449f; --wash: #e8f0fb; --violet: var(--jl-brand); --orange: var(--jl-gold);
+  --bg0: #f8fafc; --bg1: #ffffff; --bg2: #ffffff; --bg3: #f1f5f9; --bg4: #e8eef4;
+  --line: #e2e8f0; --line2: #d5dde8; --line3: #b8c4d4;
+  --tx: #081426; --tx2: #334155; --tx3: #475569; --tx4: #64748b;
+  --blue: var(--jl-brand); --blue-d: #00449f; --blue-soft: rgba(0, 84, 199, .1);
+  --acc-t: color-mix(in srgb, var(--acc) 88%, #000); --acc-soft: color-mix(in srgb, var(--acc) 9%, #fff); --acc-line: color-mix(in srgb, var(--acc) 36%, #fff); --acc-glow: color-mix(in srgb, var(--acc) 22%, transparent);
+  --ok: #15803d; --ok-soft: rgba(21, 128, 61, .1); --warn: #b45309; --warn-soft: rgba(180, 83, 9, .12); --bad: #dc2626; --bad-soft: rgba(220, 38, 38, .1); --info: #0369a1; --info-soft: rgba(3, 105, 161, .1);
+  --shadow1: 0 1px 2px rgb(15 23 42 / .06), 0 1px 3px rgb(15 23 42 / .04); --shadow2: 0 12px 32px rgb(15 23 42 / .12), 0 0 0 1px var(--line); --shadow3: 0 24px 64px rgb(15 23 42 / .18), 0 0 0 1px var(--line);
+  --font: 'Inter Variable', Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-d: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', Inter, system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --glass: rgba(255, 255, 255, .9); --scrim: rgba(8, 20, 38, .45);
+  --hero: linear-gradient(135deg, #eef4fc 0%, #ffffff 60%, #fffaf0 100%);
+  color: var(--tx); color-scheme: light;
+}
+:root.jl #jw-app { --acc: var(--jl-brand); }
+
+:root.jl[data-theme="dark"],
+:root.jl[data-theme="dark"] .hub, :root.jl[data-theme="dark"] .lc, :root.jl[data-theme="dark"] .topbar, :root.jl[data-theme="dark"] .dock, :root.jl[data-theme="dark"] .statusbar,
+:root.jl[data-theme="dark"] #jw-app[data-screen="hub"], :root.jl[data-theme="dark"] #jw-app[data-screen="launcher"] {
+  --jl-brand-text: #5b9bff; --jl-gold-text: #ffc400; --jl-green-text: #39d000;
+  --jl-prog-va: #38bdf8; --jl-prog-sa: #b5fa48; --jl-prog-dm: #a78bfa; --jl-prog-cr: #2dd4bf; --jl-prog-ai: #fbbf24;
+  --wash: #12233d;
+  --bg0: #090e17; --bg1: #0f1724; --bg2: #151e2c; --bg3: #182536; --bg4: #243447;
+  --line: #26364a; --line2: #314359; --line3: #46607d;
+  --tx: #f8fafc; --tx2: #cbd5e1; --tx3: #94a3b8; --tx4: #7b8aa0;
+  --blue-soft: rgba(91, 155, 255, .14);
+  --acc-t: color-mix(in srgb, var(--acc) 70%, #fff); --acc-soft: color-mix(in srgb, var(--acc) 16%, transparent); --acc-line: color-mix(in srgb, var(--acc) 50%, transparent); --acc-glow: color-mix(in srgb, var(--acc) 26%, transparent);
+  --ok: #22c55e; --ok-soft: rgba(34, 197, 94, .14); --warn: #f59e0b; --warn-soft: rgba(245, 158, 11, .15); --bad: #f87171; --bad-soft: rgba(248, 113, 113, .15); --info: #38bdf8; --info-soft: rgba(56, 189, 248, .14);
+  --shadow1: none; --shadow2: 0 16px 40px rgb(0 0 0 / .45), 0 0 0 1px var(--line); --shadow3: 0 24px 64px rgb(0 0 0 / .55), 0 0 0 1px var(--line);
+  --glass: rgba(15, 23, 36, .9); --scrim: rgba(0, 0, 0, .65);
+  --hero: linear-gradient(135deg, #0f1d33 0%, #090e17 60%, #151a12 100%);
+  color: var(--tx); color-scheme: dark;
+}
+
+/* ---------- chrome surfaces: flat Lab surfaces instead of the midnight-violet gradients ---------- */
+:root.jl .topbar, :root.jl .dock, :root.jl .statusbar { background: var(--bg1); border-color: var(--line); }
+:root.jl[data-theme="dark"] .topbar, :root.jl[data-theme="dark"] .dock, :root.jl[data-theme="dark"] .statusbar { background: #081426; }
+:root.jl .ck, :root.jl .clockw { color: var(--tx); }
+:root.jl .clockw { background: var(--bg3); }
+:root.jl #jw-app[data-screen="hub"], :root.jl #jw-app[data-screen="launcher"], :root.jl .hub { background: var(--bg0); }
+:root.jl .lc-bg, :root.jl .hb-bg { display: none; }
+:root.jl .lc .jw-card, :root.jl .lc .tcard, :root.jl .lc .icard, :root.jl .lc .ccard, :root.jl .lc .bcard, :root.jl .lc .len, :root.jl .lc .opts, :root.jl .lc .hrow, :root.jl .lc .cty, :root.jl .lc .resume, :root.jl .lc .loc {
+  background: var(--bg2); backdrop-filter: none; box-shadow: inset 0 0 0 1px var(--line), var(--shadow1);
+}
+:root.jl .lc .tcard:hover, :root.jl .lc .icard:hover, :root.jl .lc .ccard:hover, :root.jl .lc .cty:hover, :root.jl .lc .len:hover { box-shadow: inset 0 0 0 1px var(--acc-line), var(--shadow2); }
+:root.jl .lc .icard.on, :root.jl .lc .ccard.on, :root.jl .lc .len.on, :root.jl .lc .cty.on, :root.jl .lc .flows button.on { background: var(--acc-soft); box-shadow: inset 0 0 0 2px var(--acc); }
+:root.jl .lc .jw-input, :root.jl .lc .jw-select, :root.jl .lc .jw-textarea { background: var(--bg1); color: var(--tx); }
+:root.jl .brandmark { background: none; -webkit-background-clip: border-box; background-clip: border-box; color: var(--tx); font-family: var(--font-d); }
+:root.jl .cty .flag { background: var(--jl-navy); color: #fff; }
+:root.jl[data-theme="dark"] .cty .flag { background: var(--jl-brand); }
+:root.jl .hb-card, :root.jl .hb-id { background: var(--bg2); box-shadow: inset 0 0 0 1px var(--line); }
+
+/* ---------- buttons: Royal Blue primary everywhere, readable in both themes ---------- */
+:root.jl .jw-btn.pri, :root.jl .lc .jw-btn.pri, :root.jl .hub .jw-btn.pri { background: var(--jl-brand); color: #fff; box-shadow: 0 1px 2px rgb(15 23 42 / .12); }
+:root.jl .jw-btn.pri:hover { background: #00449f; filter: none; }
+:root.jl .lc .jw-btn, :root.jl .hub .jw-btn { background: var(--bg3); color: var(--tx); box-shadow: inset 0 0 0 1px var(--line2); }
+:root.jl .lc .jw-btn.ghost { background: transparent; box-shadow: none; color: var(--tx2); }
+:root.jl .lc .jw-btn.pri { background: var(--jl-brand); color: #fff; }
+:root.jl ::selection { background: color-mix(in srgb, var(--jl-brand) 25%, transparent); }
+:root.jl :focus-visible { outline-color: var(--jl-brand-text); }
+
+/* ---------- headings and eyebrows use the Lab display face ---------- */
+:root.jl .lc h1, :root.jl .lc h2, :root.jl .lc h3, :root.jl .rp h1, :root.jl .hub h1 { font-family: var(--font-d); letter-spacing: -.01em; }
+:root.jl .eyebrow { color: var(--acc-t); }
+
+/* ---------- embedded in the Lab shell: the Lab provides logo, theme switch and account ---------- */
+.jl-embed .lc-top .brandmark, .jl-embed .lc-top .lc-prod, .jl-embed #lc-th { display: none; }
+.jl-embed .lc-top { min-height: 0; }
+
+/* ---------- gate when opened outside the Lab ---------- */
+.jl-gate { max-width: 520px; margin: 12vh auto; padding: 32px; text-align: center; display: flex; flex-direction: column; gap: 14px; align-items: center; font-family: var(--font); color: var(--tx); }
+.jl-gate h1 { font: 700 22px/1.25 var(--font-d); }
+.jl-gate p { color: var(--tx3); }
+
+/* ---------- contrast fixes for light programme accents in dark mode ---------- */
+:root.jl .lc-sum div { color: var(--jl-brand-text); }
+:root.jl[data-theme="dark"] .lc-steps > button.on .n, :root.jl[data-theme="dark"] .hb-lv.on { color: var(--jl-navy); }
+:root.jl[data-theme="dark"] .jw-chip.acc { color: var(--acc-t); }
+
+/* ---------- step 7: Clock in (added by the bridge; the button on the briefing clocks in) ---------- */
+.lc-steps > button.jl-step7 { cursor: default; }
+.lc-steps > button.jl-step7.on .n { background: var(--jl-brand); color: #fff; }
+
+/* ---------- inside the Lab shell the Lab top bar already shows the official logo ---------- */
+.jl-embed .topbar .brandmark { display: none; }
+
+/* ---------- plain Lab backgrounds for launcher and hub (no violet glow) ---------- */
+:root.jl .lc, :root.jl .hub { background: var(--bg0); }

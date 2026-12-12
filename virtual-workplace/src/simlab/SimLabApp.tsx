@@ -4,7 +4,7 @@
  * lab API (server rules in the connected build, the same rules in the offline mock). The
  * Administrator Preview is granted by that API only to administrators; students never see it.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowUpRight, Bell, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
   Gauge, GraduationCap, LayoutGrid, ListTodo, Lock, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose,
@@ -30,7 +30,8 @@ import { WorkplaceAssistant } from '../workplace/Assistant';
 import { setOpener } from '../workplace/nav';
 import { appRouteKey } from '../workplace/catalog';
 import { ScenarioCentre, SimBar } from '../sim/ui/Scenarios';
-import { DatasetRegistry, EnvPage, MySafetyEvents, SafetyQueue } from '../safety/ui';
+import { DatasetRegistry, EnvPage, MySafetyEvents, SafetyQueue, useEnvAccess } from '../safety/ui';
+import { OriginalSimulation } from './OriginalSimulation';
 import type { EnvKey } from '../workplace/store';
 
 // ------------------------------------------------------------------ preview state
@@ -135,6 +136,13 @@ function SimLabShell() {
   // Applications open in tabs and stay mounted, so switching never loses work.
   const appRoute = r.startsWith('/practice/') || r.startsWith('/app/') ? r : null;
   const workApp = r.startsWith('/app/') ? appRouteKey(r) : null;
+  const simPage = r === '/env/simulation' || r === '/simulation';
+  // While a shift is open the Lab sidebar folds away to give the workplace the room; it comes back after Clock out.
+  const foldedForShift = useRef(false);
+  const onSimScreen = (screen: string) => {
+    if (screen === 'ws') { setSide((open) => { if (open) foldedForShift.current = true; return false; }); }
+    else if (foldedForShift.current) { foldedForShift.current = false; setSide(true); }
+  };
   // Other applications open apps through the shared opener (e.g. Mail -> Calendar -> Documents).
   useEffect(() => { setOpener((app) => go(`/app/${app}`)); }, [go]);
   useEffect(() => { if (appRoute) setTabs((t) => (t.includes(appRoute) ? t : [...t, appRoute])); }, [appRoute]);
@@ -148,6 +156,9 @@ function SimLabShell() {
     const m = r.slice(6) as PracticeMode;
     title = MODE_COPY[m]?.[0] ?? 'Practice';
     page = <ModePage mode={m} preview={view} level={level} go={go} />;
+  } else if (r === '/env/simulation' || r === '/simulation') {
+    title = 'Simulation Lab';
+    page = <SimulationLab view={view} dash={dash} isAdmin={isAdmin} onScreen={onSimScreen} />;
   } else if (r.startsWith('/env/') && ['learning', 'simulation', 'project', 'assessment'].includes(r.slice(5))) {
     const e = r.slice(5) as EnvKey;
     title = NAV.flatMap((g) => g.items).find((i) => i.to === r)?.label ?? 'Environment';
@@ -177,9 +188,9 @@ function SimLabShell() {
           </nav>
           <SimBar />
           {tabs.length > 0 && <TabStrip tabs={tabs} current={r} go={go} onClose={closeTab} />}
-          <main id="main" tabIndex={-1} className={cx('scroll-thin min-h-0 flex-1', workApp ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6 md:px-8 md:py-7')}>
+          <main id="main" tabIndex={-1} className={cx('scroll-thin min-h-0 flex-1', workApp || simPage ? 'overflow-hidden' : 'overflow-y-auto px-4 py-6 md:px-8 md:py-7')}>
             {!appRoute && <h1 className="sr-only">{title}</h1>}
-            {api.kind === 'mock' && !workApp && (
+            {api.kind === 'mock' && !workApp && !simPage && (
               <p role="note" className="mx-auto mb-5 max-w-6xl rounded-lg border border-[color-mix(in_srgb,var(--gold)_55%,transparent)] bg-[color-mix(in_srgb,var(--gold)_10%,transparent)] px-4 py-2 text-[12.5px]">
                 <strong>Demonstration data.</strong> This preview runs offline with fictional people and companies. Workplace applications and scenarios keep your work in this browser; only the short "classify a new enquiry" CRM exercise resets when the page is reloaded.
               </p>
@@ -684,4 +695,18 @@ function PageTitle({ eyebrow, title, description }: { eyebrow?: string; title: s
       {description && <p className="mt-1.5 max-w-2xl text-[14px] text-text-2">{description}</p>}
     </header>
   );
+}
+
+/** Simulation Lab entry: the original workplace preparation flow, inside the environment's server access rule. */
+function SimulationLab(p: { view: LabPreview; dash: Dashboard | null; isAdmin: boolean; onScreen: (s: string) => void }) {
+  const acc = useEnvAccess();
+  const server = acc?.environments.find((x) => x.key === 'simulation');
+  if (server && !server.allowed) {
+    return (
+      <div className="mx-auto max-w-2xl p-8">
+        <Card><div className="flex items-start gap-3"><Lock size={18} aria-hidden className="mt-0.5 text-text-2" /><p className="text-[14px] text-text-2">The Simulation Lab is not included in your current access ({server.reason ?? 'not available'}).</p></div></Card>
+      </div>
+    );
+  }
+  return <OriginalSimulation {...p} />;
 }

@@ -6,7 +6,8 @@
   "description": "JOVLIS Virtual Workplace design foundation and navigable prototype (development only).",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && node scripts/build-original-sim.mjs",
+    "build:sim": "node scripts/build-original-sim.mjs",
     "preview": "vite preview",
     "typecheck": "tsc -b",
     "test": "vitest run",

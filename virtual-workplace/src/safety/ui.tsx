@@ -19,7 +19,7 @@ const KIND: Record<string, string> = { email: 'email address', phone: 'phone num
 const STATUS: Record<SafetyEvent['status'], string> = { open: 'Awaiting review', false_positive: 'False positive', confirmed: 'Confirmed', dismissed: 'Dismissed' };
 const when = (iso: string) => new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-function useEnvAccess() {
+export function useEnvAccess() {
   const ws = useWorkplace();
   const [acc, setAcc] = useState<EnvAccess | null>(null);
   useEffect(() => { let live = true; void ws.backend.envAccess().then((r) => { if (live && r.ok) setAcc(r); }); return () => { live = false; }; }, [ws.backend]);
