@@ -5,7 +5,7 @@
 //   the dataset with the authorised simulation engine (dataset.js is generated from
 //   virtual-workplace/src/safety/dataset.ts by `npm run build:dataset`, pinned to its commit below).
 // - The approved-data guard in lab_ws_save then accepts exactly this dataset's phone numbers.
-import { approvedInstance, sha256 } from "https://cdn.jsdelivr.net/gh/Obuoma/jovlis-workspace@COMMIT_PIN/lab-platform/supabase/functions/lab-dataset/dataset.js";
+import { approvedInstance, sha256 } from "https://cdn.jsdelivr.net/gh/Obuoma/jovlis-workspace@f786293c31ff00a6e355daee1378c80fe763dfe5/lab-platform/supabase/functions/lab-dataset/dataset.js";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 function serviceClient() {
