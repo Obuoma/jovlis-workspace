@@ -6,7 +6,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Bell, BriefcaseBusiness, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
+  ArrowUpRight, Bell, ChevronDown, ClipboardCheck, FileStack, FlaskConical, FolderKanban,
   Gauge, GraduationCap, LayoutGrid, ListTodo, Lock, MessagesSquare, Moon, PanelLeftClose, PanelLeftOpen, PanelRightClose,
   PanelRightOpen, Play, RotateCcw, Target, Search, Settings, ShieldCheck, Sun, Trophy, UserRound, X, Award, Compass,
 } from 'lucide-react';
@@ -30,6 +30,8 @@ import { WorkplaceAssistant } from '../workplace/Assistant';
 import { setOpener } from '../workplace/nav';
 import { appRouteKey } from '../workplace/catalog';
 import { ScenarioCentre, SimBar } from '../sim/ui/Scenarios';
+import { DatasetRegistry, EnvPage, MySafetyEvents, SafetyQueue } from '../safety/ui';
+import type { EnvKey } from '../workplace/store';
 
 // ------------------------------------------------------------------ preview state
 export type PreviewMode = 'admin' | 'student';
@@ -146,7 +148,14 @@ function SimLabShell() {
     const m = r.slice(6) as PracticeMode;
     title = MODE_COPY[m]?.[0] ?? 'Practice';
     page = <ModePage mode={m} preview={view} level={level} go={go} />;
-  } else if (r === '/performance') { title = 'Performance'; page = <Performance dash={dash} />; }
+  } else if (r.startsWith('/env/') && ['learning', 'simulation', 'project', 'assessment'].includes(r.slice(5))) {
+    const e = r.slice(5) as EnvKey;
+    title = NAV.flatMap((g) => g.items).find((i) => i.to === r)?.label ?? 'Environment';
+    page = <EnvPage env={e} isAdmin={isAdmin} />;
+  } else if (r === '/safety') { title = 'Data safety'; page = <MySafetyEvents />; }
+  else if (r === '/admin/safety' && isAdmin) { title = 'Safety review'; page = <SafetyQueue />; }
+  else if (r === '/admin/datasets' && isAdmin) { title = 'Approved datasets'; page = <DatasetRegistry />; }
+  else if (r === '/performance') { title = 'Performance'; page = <Performance dash={dash} />; }
   else if (r === '/competencies') { title = 'Competencies'; page = <Competencies dash={dash} />; }
   else if (r === '/status') { title = 'Implementation status'; page = <StatusMatrix />; }
   else if (r === '/scenarios') { title = 'Scenarios'; page = <ScenarioCentre isAdmin={isAdmin && view.mode === 'admin'} />; }
@@ -158,10 +167,10 @@ function SimLabShell() {
       <TopNav preview={view} level={level} dash={dash} onProgramme={(c) => setPreview({ programme: c })} assistant={assistant} onAssistant={() => setAssistant((v) => !v)} />
       {isAdmin && <PreviewBar preview={preview} setPreview={setPreview} />}
       <div className="flex min-h-0 flex-1">
-        <LabSidebar open={side} onToggle={() => setSide((v) => !v)} route={r.startsWith('/practice/') ? '/apps' : r} go={go} />
+        <LabSidebar open={side} onToggle={() => setSide((v) => !v)} route={r.startsWith('/practice/') ? '/apps' : r} go={go} admin={isAdmin && view.mode === 'admin'} />
         <div className="flex min-w-0 flex-1 flex-col">
           <nav aria-label="Simulation Lab (mobile)" className="flex shrink-0 gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1.5 md:hidden">
-            {NAV.flatMap((g) => g.items).filter((i) => !i.planned).map((i) => (
+            {navFor(isAdmin && view.mode === 'admin').flatMap((g) => g.items).filter((i) => !i.planned).map((i) => (
               <button key={i.label} onClick={() => go(i.to)} aria-current={r === i.to ? 'page' : undefined}
                 className={cx('shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-[13px]', r === i.to ? 'bg-hover font-semibold' : 'text-text-2')}>{i.label}</button>
             ))}
@@ -183,7 +192,7 @@ function SimLabShell() {
             ))}
           </main>
         </div>
-        {assistant && <WorkplaceAssistant appKey={workApp} assessment={r === '/mode/assessment'} reviewer={isAdmin && view.mode === 'admin'} onClose={() => setAssistant(false)} />}
+        {assistant && <WorkplaceAssistant appKey={workApp} assessment={r === '/mode/assessment' || r === '/env/assessment'} reviewer={isAdmin && view.mode === 'admin'} onClose={() => setAssistant(false)} />}
       </div>
     </div>
   );
@@ -302,7 +311,7 @@ function PreviewBar({ preview, setPreview }: { preview: LabPreview; setPreview: 
 }
 
 // ------------------------------------------------------------------ sidebar
-type NavItem = { label: string; to: string; icon: typeof LayoutGrid; planned?: boolean };
+type NavItem = { label: string; to: string; icon: typeof LayoutGrid; planned?: boolean; admin?: boolean };
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: 'Workspace', items: [
     { label: 'Workspace Overview', to: '/', icon: Compass },
@@ -311,29 +320,37 @@ const NAV: { group: string; items: NavItem[] }[] = [
     { label: 'Assigned Tasks', to: '/app/projects', icon: ListTodo },
     { label: 'Workplace Projects', to: '/app/projects', icon: FolderKanban },
   ] },
-  { group: 'Practice', items: [
-    { label: 'Guided Practice', to: '/mode/guided', icon: Play },
-    { label: 'Free Practice', to: '/mode/free', icon: FlaskConical },
-    { label: 'Workplace Simulation', to: '/mode/workplace', icon: BriefcaseBusiness },
-    { label: 'Assessments', to: '/mode/assessment', icon: ClipboardCheck },
+  { group: 'Environments', items: [
+    { label: 'Learning Lab', to: '/env/learning', icon: GraduationCap },
+    { label: 'Simulation Lab', to: '/env/simulation', icon: FlaskConical },
+    { label: 'Project Lab', to: '/env/project', icon: FolderKanban },
+    { label: 'Assessment Centre', to: '/env/assessment', icon: ClipboardCheck },
   ] },
   { group: 'You', items: [
     { label: 'My Files', to: '/app/drive', icon: FileStack },
     { label: 'Team Communications', to: '/team', icon: MessagesSquare, planned: true },
     { label: 'Performance', to: '/performance', icon: Gauge },
     { label: 'Competencies', to: '/competencies', icon: Award },
+    { label: 'Data Safety', to: '/safety', icon: ShieldCheck },
     { label: 'Portfolio', to: '/portfolio', icon: Trophy, planned: true },
     { label: 'Settings', to: '/settings', icon: Settings, planned: true },
   ] },
+  { group: 'Administration', items: [
+    { label: 'Safety Review', to: '/admin/safety', icon: ShieldCheck, admin: true },
+    { label: 'Approved Datasets', to: '/admin/datasets', icon: FileStack, admin: true },
+  ] },
 ];
 
-function LabSidebar({ open, onToggle, route, go }: { open: boolean; onToggle: () => void; route: string; go: (to: string) => void }) {
+/** Administration entries appear only for an administrator in the admin view; the server refuses them for everyone else anyway. */
+const navFor = (admin: boolean) => NAV.map((g) => ({ ...g, items: g.items.filter((i) => admin || !i.admin) })).filter((g) => g.items.length > 0);
+
+function LabSidebar({ open, onToggle, route, go, admin }: { open: boolean; onToggle: () => void; route: string; go: (to: string) => void; admin: boolean }) {
   return (
     <nav aria-label="Simulation Lab" className={cx('scroll-thin hidden shrink-0 flex-col overflow-y-auto border-r border-line bg-surface md:flex', open ? 'w-60' : 'w-[60px]')}>
       <div className={cx('flex items-center px-2 pt-2', open ? 'justify-end' : 'justify-center')}>
         <Button size="sm" variant="ghost" icon={open ? PanelLeftClose : PanelLeftOpen} onClick={onToggle} aria-label={open ? 'Collapse sidebar' : 'Expand sidebar'} />
       </div>
-      {NAV.map((g) => (
+      {navFor(admin).map((g) => (
         <div key={g.group} className="px-2 pb-3">
           {open && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-2">{g.group}</div>}
           <ul>
