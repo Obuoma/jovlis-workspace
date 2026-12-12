@@ -19,6 +19,7 @@ import { Logo } from '../design-system/shell/Sidebar';
 import { PLANS, PROGRAMMES, programme as progOf, type PlanCode, type ProgrammeCode } from '../prototype/registry';
 import { CrmPractice } from '../prototype/pages/CrmPractice';
 import { useHashRoute } from '../prototype/router';
+import { signOut, setNotice } from './auth/session';
 import { WORKSPACES, STAGES, statusLabel, type LabApp } from './workspaces';
 import { PORTAL_URL } from './links';
 
@@ -221,7 +222,7 @@ function TopNav({ preview, level, dash, onProgramme, assistant, onAssistant }: {
       </a>
       {api.kind === 'supabase' && (
         <button
-          onClick={() => { sessionStorage.removeItem('jovlis.access_token'); window.location.reload(); }}
+          onClick={async () => { await signOut(); setNotice('signed-out'); window.location.replace(window.location.pathname); }}
           className="hidden h-9 shrink-0 items-center rounded-md border border-line px-3 text-[13px] font-medium hover:bg-hover sm:inline-flex"
         >
           Sign out
