@@ -1,0 +1,91 @@
+/*
+ * JOVLIS Virtual Workplace semantic design tokens.
+ * Values from the JOVLIS UI/UX redesign specification (11 Dec 2026), with the official brand palette
+ * from the Master Implementation Directive section 15 (Midnight Navy, Obsidian, Royal Blue, Signature
+ * Gold, Brand Green). Components use these variables only; never hard-coded colours.
+ * Accessibility-derived shades (not in the brand palette, used only where the brand colour fails
+ * WCAG AA as text): --brand-text in dark mode, --gold-text and --green-text on light surfaces.
+ * Contrast ratios are recorded in lab-platform/docs/UI_UX_DESIGN_SYSTEM.md.
+ */
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f8fafc; /* Porcelain */
+  --sidebar: #ffffff;
+  --surface: #ffffff;
+  --surface-2: #f1f5f9;
+  --surface-elevated: #ffffff;
+  --surface-hover: #e8eef4;
+  --brand: #0054c7; /* Royal Blue: primary actions, active navigation */
+  --brand-ink: #ffffff; /* text on a --brand fill: 6.79:1 */
+  --brand-text: #0054c7; /* 6.49:1 on Porcelain */
+  --gold: #ffc400; /* Signature Gold: achievements, highlights */
+  --gold-ink: #081426; /* text on gold: 11.55:1 */
+  --gold-text: #7a5600; /* gold-family text on light: 6.35:1 */
+  --brand-green: #39d000; /* Brand Green: completion, community */
+  --green-ink: #081426; /* text on green: 8.96:1 */
+  --green-text: #2f7d00; /* green-family text on light: 5.18:1 */
+  --navy: #081426; /* Midnight Navy */
+  --accent: #0054c7;
+  --text: #081426;
+  --text-2: #475569;
+  --text-muted: #64748b;
+  --border: #e2e8f0;
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #dc2626;
+  --danger-text: #dc2626;
+  --info: #0369a1;
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.06), 0 1px 3px rgb(15 23 42 / 0.04);
+  --shadow-pop: 0 12px 32px rgb(15 23 42 / 0.12), 0 0 0 1px var(--border);
+
+  /* Programme accents: fill colour + accessible text colour */
+  --prog-va: #38bdf8;
+  --prog-va-text: #0369a1;
+  --prog-sa: #b5fa48;
+  --prog-sa-text: #3f6212;
+  --prog-dm: #a78bfa;
+  --prog-dm-text: #6d28d9;
+  --prog-cr: #2dd4bf;
+  --prog-cr-text: #0f766e;
+  --prog-ai: #fbbf24;
+  --prog-ai-text: #92400e;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #090e17; /* Obsidian */
+  --sidebar: #081426; /* Midnight Navy */
+  --surface: #151e2c;
+  --surface-2: #182536; /* Slate */
+  --surface-elevated: #202d3d;
+  --surface-hover: #243447;
+  --brand: #0054c7;
+  --brand-ink: #ffffff;
+  --brand-text: #5b9bff; /* Royal Blue fails as text on dark (2.85:1); this tint is 6.04:1 on surface */
+  --gold: #ffc400;
+  --gold-ink: #081426;
+  --gold-text: #ffc400; /* 10.49:1 on surface */
+  --brand-green: #39d000;
+  --green-ink: #081426;
+  --green-text: #39d000; /* 9.38:1 on Obsidian */
+  --navy: #081426;
+  --accent: #5b9bff;
+  --text: #f8fafc;
+  --text-2: #94a3b8; /* Secondary Text: 6.04:1 on Slate */
+  --text-muted: #64748b;
+  --border: #26364a;
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+  --danger-text: #f87171;
+  --info: #38bdf8;
+  --shadow-card: none;
+  --shadow-pop: 0 16px 40px rgb(0 0 0 / 0.45), 0 0 0 1px var(--border);
+
+  --prog-va-text: #38bdf8;
+  --prog-sa-text: #b5fa48;
+  --prog-dm-text: #a78bfa;
+  --prog-cr-text: #2dd4bf;
+  --prog-ai-text: #fbbf24;
+}
