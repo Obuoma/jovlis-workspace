@@ -79,7 +79,7 @@ export const WORKSPACES: Record<ProgrammeCode, Workspace> = {
       app('va.sheets', 'JOVLIS Sheets', 'Data entry, trackers and formulas.', Table2, 1),
       app('va.drive', 'JOVLIS Drive', 'File organisation and sharing.', FolderOpen, 1, { stages: M1, open: '/app/drive', note: 'Folders, new documents, uploads up to 800 KB, previews (images, text, CSV, PDF), rename, move (menu or drag and drop), copy, trash and restore, search, recent, starred, shared with me (view-only respected), storage usage.' }),
       app('va.research', 'JOVLIS Research', 'Desk research in a synthetic web.', Search, 1),
-      app('va.projects', 'JOVLIS Projects', 'Boards, tasks and deadlines.', KanbanSquare, 2, { stages: M1, open: '/app/projects', note: 'Projects, Kanban board with drag and drop, list view, my tasks, subtasks, due dates, priorities, assignees from the fictional team, dependencies that block completion, comments, links back to the email or meeting.' }),
+      app('va.projects', 'JOVLIS Projects', 'Boards, tasks and deadlines.', KanbanSquare, 1, { stages: M1, open: '/app/projects', note: 'Projects, Kanban board with drag and drop, list view, my tasks, subtasks, due dates, priorities, assignees from the fictional team, dependencies that block completion, comments, links back to the email or meeting.' }),
       app('va.chat', 'JOVLIS Team Chat', 'Channels and direct messages with colleagues.', MessagesSquare, 2),
       app('va.helpdesk', 'JOVLIS Helpdesk', 'Customer support tickets.', LifeBuoy, 2),
       app('va.meetings', 'JOVLIS Meetings', 'Meeting rooms, agendas and minutes.', Video, 3),
