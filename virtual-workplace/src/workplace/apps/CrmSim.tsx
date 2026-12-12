@@ -29,6 +29,8 @@ const Box = ({ title, children, className }: { title?: string; children: React.R
   <section className={cx('mb-4 rounded-lg border border-line bg-surface p-4 text-[13.5px]', className)}>{title && <h3 className="mb-2 text-[14px] font-semibold">{title}</h3>}{children}</section>
 );
 const Sev = ({ s }: { s: 'high' | 'medium' | 'low' | 'bad' | 'warn' | 'ok' }) => s === 'ok' ? <CheckCircle2 size={14} aria-label="OK" className="mt-0.5 shrink-0 text-success" /> : <AlertTriangle size={14} aria-label={s === 'high' || s === 'bad' ? 'Serious' : 'Warning'} className={cx('mt-0.5 shrink-0', s === 'high' || s === 'bad' ? 'text-danger-text' : 'text-[var(--gold)]')} />;
+/** email HTML as text that keeps its paragraphs and line breaks */
+const plain = (html: string) => html.replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>\s*/gi, '\n\n').split('\n').map((l) => htmlToText(l)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '0%');
 
 // ------------------------------------------------------------------ data quality
@@ -451,7 +453,7 @@ function Thread({ p }: { p: Rec<Persona> }) {
       <div className="space-y-3">{emails.map((e) => (
         <article key={e.id} className={cx('rounded-lg border p-3 text-[13.5px]', e.data.folder === 'inbox' ? 'border-line bg-surface' : 'border-[color-mix(in_srgb,var(--brand)_35%,transparent)] bg-[color-mix(in_srgb,var(--brand)_5%,transparent)]')}>
           <div className="text-[12px] text-text-2">{e.data.folder === 'inbox' ? e.data.from.name : 'You'} · {fmtSim(e.data.at)}{e.data.sim?.intent ? ` · ${e.data.sim.intent.replace(/_/g, ' ')}` : ''}</div>
-          <div className="font-medium">{e.data.subject}</div><p className="mt-1 whitespace-pre-line">{htmlToText(e.data.body)}</p>
+          <div className="font-medium">{e.data.subject}</div><p className="mt-1 whitespace-pre-line">{plain(e.data.body)}</p>
           {evals.filter((x) => x.data.email_id === e.id).map((x) => <ReplyFeedback key={x.id} ev={x} showExample={mode === 'guided'} />)}
         </article>
       ))}</div>
