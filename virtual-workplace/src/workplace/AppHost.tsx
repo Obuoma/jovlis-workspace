@@ -1,7 +1,9 @@
 /** Mounts one workplace application, after the server (or offline store) says the student may use it. */
 import { Lock, Loader2 } from 'lucide-react';
 import { Button } from '../design-system/components/ui';
+import { useEffect } from 'react';
 import { useWorkplace } from './context';
+import { usePrefs } from './Launcher';
 import type { AppKey } from './store';
 import { MailApp } from './apps/Mail';
 import { CalendarApp } from './apps/Calendar';
@@ -22,6 +24,12 @@ const REASONS: Record<string, string> = {
 export function WorkplaceAppHost({ appKey }: { appKey: string }) {
   const ws = useWorkplace();
   const App = APPS[appKey];
+  const { prefs, update } = usePrefs();
+  const ready = ws.status === 'ready' && !!App && ws.allowed(appKey as AppKey);
+  // keep "Recently opened" in the launcher true however the app was reached (links, shortcuts, tabs)
+  useEffect(() => {
+    if (ready && prefs.recent[0] !== appKey) void update({ recent: [appKey, ...prefs.recent.filter((k) => k !== appKey)].slice(0, 8) });
+  }, [ready, appKey]); // eslint-disable-line react-hooks/exhaustive-deps
   if (ws.status === 'loading') return <div className="grid h-full place-items-center text-text-2" aria-busy="true"><span className="inline-flex items-center gap-2 text-[13px]"><Loader2 size={16} className="animate-spin" aria-hidden />Opening your workspace…</span></div>;
   if (ws.status === 'error') return <div role="alert" className="grid h-full place-items-center p-6"><div className="max-w-md text-center"><p className="font-semibold">Your workspace could not be loaded</p><p className="mt-1 text-[13px] text-text-2">{ws.error?.message}</p><Button className="mt-3" onClick={() => void ws.load()}>Try again</Button></div></div>;
   if (!App || !ws.allowed(appKey as AppKey)) {

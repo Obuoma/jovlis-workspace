@@ -6,7 +6,7 @@
 import { MockLabApi, FIXTURE } from './mockApi';
 import { programmeLessons } from './curriculum';
 
-export const DEMO_STUDENT = { name: 'Amara Nwosu', note: 'Demonstration student (fictional)' };
+export const DEMO_STUDENT = { name: 'Chidi Eze', note: 'Demonstration student (fictional)' };
 
 export async function seedDemo(api: MockLabApi): Promise<void> {
   // CRM: four modules of Level 1 done, the practical exercise passed.

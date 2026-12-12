@@ -334,7 +334,8 @@ function LabSidebar({ open, onToggle, route, go }: { open: boolean; onToggle: ()
           {open && <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-[0.1em] text-text-2">{g.group}</div>}
           <ul>
             {g.items.map((it) => {
-              const active = route === it.to;
+              // two entries can open the same app; highlight only the first one
+              const active = route === it.to && NAV.flatMap((x) => x.items).find((x) => x.to === route) === it;
               return (
                 <li key={it.label}>
                   <button onClick={() => go(it.to)} aria-current={active ? 'page' : undefined} title={open ? undefined : it.label}

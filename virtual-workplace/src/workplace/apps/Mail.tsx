@@ -137,7 +137,7 @@ function ThreadView({ msgs, custom, onBack, onMove, onCompose }: { msgs: Rec<Ema
         <IconBtn icon={MailIcon} label="Mark as unread" onClick={() => void ws.save([ws.patch(last, { read: false })]).then(onBack)} />
         <label className="sr-only" htmlFor="mail-move">Move to folder</label>
         <Select id="mail-move" className="h-8 w-auto" value="" onChange={(e) => e.target.value && void onMove(msgs, e.target.value)}>
-          <option value="">Move to…</option>{['inbox', 'archive', ...custom].map((f) => <option key={f} value={f}>{f}</option>)}
+          <option value="">Move to…</option>{['inbox', 'archive', ...custom].map((f) => <option key={f} value={f}>{f === 'inbox' ? 'Inbox' : f === 'archive' ? 'Archive' : f}</option>)}
         </Select>
         <span className="flex-1" />
         <Button size="sm" icon={CalendarPlus} onClick={() => (linkedEvent ? openApp('calendar', linkedEvent.id) : setSchedule(true))}>{linkedEvent ? 'Open meeting' : 'Schedule meeting'}</Button>
