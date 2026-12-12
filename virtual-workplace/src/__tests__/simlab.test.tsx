@@ -131,10 +131,10 @@ describe('workspace registry', () => {
   it('lists five workspaces and marks only built apps as openable', () => {
     expect(Object.keys(WORKSPACES)).toHaveLength(5);
     const openable = Object.values(WORKSPACES).flatMap((w) => w.apps.filter((a) => a.open));
-    expect(openable.map((a) => a.key)).toEqual(['va.mail', 'va.calendar', 'va.documents', 'va.drive', 'va.projects', 'sa.crm', 'cr.crm', 'cr.calendars']);
+    expect(openable.map((a) => a.key)).toEqual(['va.mail', 'va.calendar', 'va.documents', 'va.drive', 'va.projects', 'va.vault', 'sa.crm', 'cr.crm', 'cr.calendars']);
     expect(openable.every((a) => a.open!.startsWith('/app/'))).toBe(true);
     // nothing is marked production ready or approved
     expect(openable.some((a) => a.stages.includes('production') || a.stages.includes('approval'))).toBe(false);
-    expect(Object.values(WORKSPACES).flatMap((w) => w.apps)).toHaveLength(57);
+    expect(Object.values(WORKSPACES).flatMap((w) => w.apps)).toHaveLength(58);
   });
 });

@@ -11,9 +11,10 @@ import { DocumentsApp } from './apps/Documents';
 import { DriveApp } from './apps/Drive';
 import { ProjectsApp } from './apps/Projects';
 import { CrmApp } from './apps/Crm';
+import { VaultApp } from './apps/Vault';
 
-export const APP_TITLES: Record<string, string> = { mail: 'Mail', calendar: 'Calendar', documents: 'Documents', drive: 'Drive', projects: 'Projects', crm: 'CRM' };
-const APPS: Record<string, () => JSX.Element> = { mail: MailApp, calendar: CalendarApp, documents: DocumentsApp, drive: DriveApp, projects: ProjectsApp, crm: CrmApp };
+export const APP_TITLES: Record<string, string> = { mail: 'Mail', calendar: 'Calendar', documents: 'Documents', drive: 'Drive', projects: 'Projects', crm: 'CRM', vault: 'Credential Vault' };
+const APPS: Record<string, () => JSX.Element> = { mail: MailApp, calendar: CalendarApp, documents: DocumentsApp, drive: DriveApp, projects: ProjectsApp, crm: CrmApp, vault: VaultApp };
 const REASONS: Record<string, string> = {
   not_signed_in: 'Sign in to open your workplace.',
   subscription_inactive: 'Your subscription is not active, so workplace applications are closed. Your saved work is kept.',

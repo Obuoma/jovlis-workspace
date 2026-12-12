@@ -14,7 +14,6 @@ import type { Intent, ResponseGroup, RunLog, WfExec, WfRun, WfStep, Workflow } f
 export const GROUPS: ResponseGroup[] = ['interested', 'objection', 'out_of_office', 'unsubscribed', 'invalid', 'not_interested', 'no_response', 'other'];
 export const GROUP_LABEL: Record<ResponseGroup, string> = { interested: 'Interested or asked for info/meeting', objection: 'Objection (price or supplier)', out_of_office: 'Out of office', unsubscribed: 'Unsubscribed or complained', invalid: 'Bounced / invalid address', not_interested: 'Not interested / wrong person', no_response: 'No response', other: 'Anything else' };
 export const LIMITS = { stepsPerRunPerTick: 40, runsPerExec: 1000, reentriesPerContact: 3 };
-export const SANDBOX_CREDENTIAL = 'sk_test_lumen_crm_2026';
 
 export function groupOf(i: Intent | 'bounce_hard' | null | undefined): ResponseGroup {
   switch (i) {
@@ -234,14 +233,13 @@ export function nextWake(exec: WfExec): string | null {
   return ws.length ? ws.sort()[0] : null;
 }
 
-export function sandboxWebhook(url: string, credential: string | undefined): { ok: boolean; status: number; message: string } {
+/** The sandbox webhook endpoint. Authentication is a Credential Vault reference, never a raw key. */
+export function sandboxWebhook(url: string, credential: string | undefined, resolve: (ref: string | undefined) => { ok: boolean; status: number; message: string }): { ok: boolean; status: number; message: string } {
   let u: URL;
   try { u = new URL(url); } catch { return { ok: false, status: 400, message: 'Invalid URL.' }; }
   if (u.protocol !== 'https:') return { ok: false, status: 400, message: 'Only https webhooks are allowed.' };
   if (!u.hostname.endsWith('.example')) return { ok: false, status: 403, message: 'Blocked by the sandbox: the Lab never calls real external services. Use a .example endpoint.' };
-  if (!credential) return { ok: false, status: 401, message: 'Missing API credential (Authorization header).' };
-  if (credential !== SANDBOX_CREDENTIAL) return { ok: false, status: 401, message: 'Invalid or expired API credential.' };
-  return { ok: true, status: 200, message: 'OK' };
+  return resolve(credential);
 }
 
 /** A sensible starting workflow students can inspect (offered in Guided Practice only). */

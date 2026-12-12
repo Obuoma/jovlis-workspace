@@ -125,10 +125,11 @@ let inflight: Promise<Session | null> | null = null;
 export function refresh(s: Session): Promise<Session | null> {
   if (!inflight) {
     const run = () => doRefresh(s);
-    const locks = (typeof navigator !== 'undefined' ? (navigator as Navigator & { locks?: { request: (n: string, f: () => Promise<Session | null>) => Promise<Session | null> } }).locks : undefined);
-    inflight = (locks ? locks.request('jovlis.lab.refresh', run) : run()).finally(() => { inflight = null; });
+    const locks = typeof navigator !== 'undefined' ? (navigator as unknown as { locks?: { request: (n: string, f: () => Promise<Session | null>) => Promise<Session | null> } }).locks : undefined;
+    const p: Promise<Session | null> = locks ? locks.request('jovlis.lab.refresh', run) : run();
+    inflight = p.finally(() => { inflight = null; });
   }
-  return inflight;
+  return inflight as Promise<Session | null>;
 }
 
 function newer(s: Session): Session | null {

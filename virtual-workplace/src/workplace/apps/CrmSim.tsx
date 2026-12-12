@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowDown, ArrowUp, CheckCircle2, Megaphone, MessageSquare, Pause, Play, Plus, Rocket, ShieldCheck, Trash2, Wand2, Workflow as WfIcon, Filter, FileText, Gauge, XCircle } from 'lucide-react';
 import { Button } from '../../design-system/components/ui';
 import { useSim, useWorkplace } from '../context';
+import type { VaultCredential } from '../../safety/vault';
 import { Empty, Field, Input, Modal, Pill, SaveState, Select, TextArea, Toolbar, cx, parseCsv } from '../kit';
 import { ME, htmlToText, type Contact, type DriveFile, type Email } from '../model';
 import { sendEmail } from '../actions';
@@ -242,7 +243,7 @@ function StepEditor({ s, onChange, onRemove, onMove, templates, depth }: { s: Wf
         {s.type === 'create_task' && <><Input aria-label="Task title" className="w-52" value={s.title ?? ''} onChange={(e) => set({ title: e.target.value })} /><Input aria-label="Due in days" type="number" className="w-20" value={s.days ?? 1} onChange={(e) => set({ days: Number(e.target.value) })} /></>}
         {s.type === 'create_deal' && <Select aria-label="Deal stage" className="w-auto" value={s.deal_stage ?? 'qualify'} onChange={(e) => set({ deal_stage: e.target.value })}><option value="qualify">Qualify</option><option value="proposal">Proposal</option></Select>}
         {s.type === 'notify' && <Input aria-label="Message" className="w-64" value={s.message ?? ''} onChange={(e) => set({ message: e.target.value })} />}
-        {s.type === 'webhook' && <><Input aria-label="URL" className="w-64" placeholder="https://hooks.lumenstack.example/crm" value={s.url ?? ''} onChange={(e) => set({ url: e.target.value })} /><Input aria-label="Credential" className="w-48" placeholder="sandbox key" value={s.credential ?? ''} onChange={(e) => set({ credential: e.target.value })} /></>}
+        {s.type === 'webhook' && <><Input aria-label="URL" className="w-64" placeholder="https://hooks.lumenstack.example/crm" value={s.url ?? ''} onChange={(e) => set({ url: e.target.value })} /><VaultRefSelect value={s.credential} onChange={(credential) => set({ credential })} /></>}
         <span className="flex-1" />
         <button aria-label="Move up" onClick={() => onMove(-1)} className="rounded p-1 hover:bg-hover"><ArrowUp size={14} /></button><button aria-label="Move down" onClick={() => onMove(1)} className="rounded p-1 hover:bg-hover"><ArrowDown size={14} /></button><button aria-label="Remove step" onClick={onRemove} className="rounded p-1 hover:bg-hover"><Trash2 size={14} /></button>
       </div>
@@ -563,3 +564,20 @@ function Sparkline({ values }: { values: number[] }) {
   return <svg viewBox={`0 0 ${w} ${h}`} className="h-[60px] w-full" role="img" aria-label={`Reputation history from ${values[0]} to ${values[values.length - 1]}`}><line x1="0" x2={w} y1={h - 0.55 * h} y2={h - 0.55 * h} stroke="currentColor" strokeOpacity=".2" strokeDasharray="3 3" /><polyline points={pts} fill="none" stroke="var(--brand)" strokeWidth="2" /></svg>;
 }
 
+
+/** Workflow steps authenticate with a Credential Vault reference; a raw key cannot be typed here. */
+function VaultRefSelect({ value, onChange }: { value?: string; onChange: (v: string | undefined) => void }) {
+  const ws = useWorkplace();
+  const refs = ws.list<VaultCredential>('credential');
+  const legacy = value && !value.startsWith('vault://');
+  return (
+    <span className="inline-flex flex-col">
+      <Select aria-label="Credential" className="w-60" value={legacy ? '' : value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">No credential</option>
+        {refs.map((r) => <option key={r.id} value={r.data.ref} disabled={r.data.status !== 'active'}>{r.data.ref}{r.data.status !== 'active' ? ' (revoked)' : ''}</option>)}
+      </Select>
+      {legacy && <span className="text-[11.5px] text-warning">A plain-text key was removed: choose a vault reference.</span>}
+      {!refs.length && <span className="text-[11.5px] text-text-2">Create a credential in the Credential Vault first.</span>}
+    </span>
+  );
+}

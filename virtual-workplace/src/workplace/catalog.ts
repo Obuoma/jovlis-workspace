@@ -19,6 +19,7 @@ const SHARED: { name: string; from: [ProgrammeCode, string]; category: string; c
   { name: 'JOVLIS CRM', from: ['CR', 'cr.crm'], category: 'Customers', colour: '#0D9488' },
   { name: 'JOVLIS Forms', from: ['CR', 'cr.forms'], category: 'Customers', colour: '#9333EA' },
   { name: 'JOVLIS Helpdesk', from: ['VA', 'va.helpdesk'], category: 'Customers', colour: '#EA580C' },
+  { name: 'JOVLIS Credential Vault', from: ['VA', 'va.vault'], category: 'Security', colour: '#081426' },
 ];
 const SHARED_NAMES = new Set(SHARED.map((s) => s.name));
 const find = (code: ProgrammeCode, key: string) => WORKSPACES[code].apps.find((a) => a.key === key)!;

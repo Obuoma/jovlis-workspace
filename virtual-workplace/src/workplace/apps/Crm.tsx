@@ -466,12 +466,14 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const driveCsv = ws.list<DriveFile>('file').filter((f) => /\.csv$/i.test(f.data.name) && f.data.content);
-  const load = (t: string) => { const r = parseCsv(t); setText(t); setRows(r); setMap(guessMapping(r[0] ?? [])); };
+  const [fileName, setFileName] = useState('import.csv');
+  const load = (t: string, name = 'import.csv') => { const r = parseCsv(t); setText(t); setRows(r); setMap(guessMapping(r[0] ?? [])); setFileName(name); };
   const run = async () => {
     if (!rows) return; setBusy(true);
-    const r = await importCsv(ws, text, { map, customFields, owner: ME.name });
+    const r = await importCsv(ws, text, { map, customFields, owner: ME.name, fileName });
     setBusy(false);
-    setResult(`${r.message}${r.reasons.length ? '\n' + r.reasons.slice(0, 10).join('\n') + (r.reasons.length > 10 ? `\n…and ${r.reasons.length - 10} more` : '') : ''}`);
+    const ds = r.dataset ? `\nApproved dataset check: ${DATASET_MATCH[r.dataset.matched]} (${r.dataset.approved_rows} of ${r.dataset.rows} rows match).` : '';
+    setResult(`${r.message}${ds}${r.reasons.length ? '\n' + r.reasons.slice(0, 10).join('\n') + (r.reasons.length > 10 ? `\n…and ${r.reasons.length - 10} more` : '') : ''}`);
   };
   const extra = rows ? rows[0].filter((h, i) => h.trim() && !Object.values(map).includes(i)) : [];
   const sample = 'First name,Last name,Email,Company,Job title,Lifecycle stage,Tags\nYaw,Boateng,yaw.boateng@goldcoastagri.example,Gold Coast Agri,Operations Manager,lead,Cold chain\nSarah,Lim,sarah.lim@harbourfinch.example,Harbour & Finch Legal,Associate,customer,Legal\nDaniel,Reyes,daniel.reyes@northwind-logistics.example,Northwind Logistics,COO,prospect,\nBroken,Row,not-an-email,,,,\n';
@@ -481,8 +483,8 @@ function ImportModal({ onClose }: { onClose: () => void }) {
         <div className="space-y-3 text-[13.5px]">
           <p>Choose a CSV file with a header row. Existing emails are skipped, invalid rows are reported, and new companies are created automatically.</p>
           <div className="flex flex-wrap gap-2"><Button icon={Upload} onClick={() => file.current?.click()}>Choose CSV file</Button><Button variant="ghost" onClick={() => load(sample)}>Use the practice sample file</Button></div>
-          {driveCsv.length > 0 && <div><p className="mb-1.5 text-[12.5px] font-semibold text-text-2">Or use a file from Drive</p><div className="flex flex-wrap gap-2">{driveCsv.map((f) => <Button key={f.id} variant="ghost" onClick={() => load(f.data.content ?? '')}>{f.data.name}</Button>)}</div></div>}
-          <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(load); }} />
+          {driveCsv.length > 0 && <div><p className="mb-1.5 text-[12.5px] font-semibold text-text-2">Or use a file from Drive</p><div className="flex flex-wrap gap-2">{driveCsv.map((f) => <Button key={f.id} variant="ghost" onClick={() => load(f.data.content ?? '', f.data.name)}>{f.data.name}</Button>)}</div></div>}
+          <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => load(t, f.name)); }} />
         </div>
       ) : (
         <div className="space-y-3">
@@ -497,3 +499,8 @@ function ImportModal({ onClose }: { onClose: () => void }) {
   );
 }
 export const projectName = (ws: WorkplaceStore, id: string | null) => (id ? (ws.get(id)?.data as unknown as Project | undefined)?.name : undefined);
+
+const DATASET_MATCH: Record<string, string> = {
+  approved: 'this is the approved dataset issued for your company', approved_subset: 'all rows come from the approved dataset',
+  partly_unapproved: 'some rows are not in the approved dataset; contact details outside it are refused', no_dataset: 'no dataset was issued to this workspace; only fictional directory data is accepted',
+};

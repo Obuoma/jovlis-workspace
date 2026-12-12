@@ -7,11 +7,14 @@
  * Workspaces: the programme workspace keeps the original key (so earlier offline work is kept); each
  * other workspace, its snapshots and the workspace list have their own keys.
  */
-import type { Activity, ActivityIn, AppDecision, AssessmentRow, Boot, Change, HistoryRow, Rec, SeedRec, SnapshotInfo, WorkplaceBackend, WorkspaceInfo, WorkspaceType, WsResult, ScenarioResult } from './store';
+import type { Activity, ActivityIn, AppDecision, AssessmentRow, Boot, Change, DatasetEntry, DatasetInstance, EnvAccess, EnvKey, HistoryRow, ImportCheck, Rec, SafetyEvent, SeedRec, SnapshotInfo, WorkplaceBackend, WorkspaceInfo, WorkspaceType, WsResult, ScenarioResult } from './store';
+import { explain, scanData, type Allow } from '../safety/guard';
+import { approvedInstance, sha256 } from '../safety/dataset';
+import { ENVIRONMENTS } from '../safety/environments';
 import { PROGRAMME_WS } from './store';
 import { evaluateScenario } from './scenario';
 
-export const IMPLEMENTED: Record<string, boolean> = { crm: true, mail: true, calendar: true, documents: true, drive: true, projects: true, workplace: true, sheets: false, chat: false, forms: false, helpdesk: false };
+export const IMPLEMENTED: Record<string, boolean> = { crm: true, mail: true, calendar: true, documents: true, drive: true, projects: true, workplace: true, vault: true, sheets: false, chat: false, forms: false, helpdesk: false };
 const LIMITS = { records: 5000, bytes: 25 * 1024 * 1024 };
 const MAX_SNAPSHOTS = 8;
 
@@ -86,6 +89,9 @@ export class LocalBackend implements WorkplaceBackend {
     if (!info) return fail('workspace_not_found', 'That workspace does not exist.');
     if (info.locked) return fail('workspace_locked', 'This assessment has been submitted, so its workspace is read-only.');
     if (changes.length > 200) return fail('invalid_request', 'Too many changes at once.');
+    const blocked = this.guard(workspace, changes.filter((c) => c.data !== undefined).map((c) => ({ channel: channelOf(c.app, c.kind), app: c.app, data: c.data, kind: c.kind })),
+      activity.length ? { channel: 'activity', app: null, data: activity.map((a) => ({ summary: a.summary, payload: a.payload })) } : null);
+    if (blocked) return blocked;
     const s = this.read(workspace);
     const next: Rec[] = s.records.map((r) => ({ ...r }));
     const byId = new Map(next.map((r) => [r.id, r]));
@@ -146,10 +152,13 @@ export class LocalBackend implements WorkplaceBackend {
     const list = [PROGRAMME_WS, ...reg.workspaces.filter((w) => w.status !== 'archived')].map((w) => ({ ...w, records: this.read(w.id).records.filter((r) => !r.deleted).length, snapshots: this.get<Snap[]>(this.snapKey(w.id), []).length }));
     return { ok: true, workspaces: list, active: reg.active };
   }
-  async createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, o: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null } = {}): Promise<WsResult<{ workspace: WorkspaceInfo }>> {
+  async createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, o: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null; environment?: EnvKey } = {}): Promise<WsResult<{ workspace: WorkspaceInfo }>> {
     const reg = this.reg();
+    const env: EnvKey = type === 'assessment' ? 'assessment' : o.environment ?? 'simulation';
+    if (o.environment && (o.environment === 'assessment') !== (type === 'assessment')) return fail('environment_refused', 'Assessments run only in the Assessment Centre, and the Assessment Centre runs only assessments.');
+    if (env === 'project') return fail('environment_refused', 'Project Lab is planned and not open yet.');
     if (reg.workspaces.filter((w) => w.status !== 'archived').length >= 30) return fail('limit', 'You have reached the maximum number of practice workspaces. Archive one first.');
-    const w: WorkspaceInfo = { id: newId(), type, title: title.slice(0, 120) || 'Practice workspace', programme: o.programme ?? null, scenario_key: o.scenario_key ?? null, seed: o.seed ?? null, parent_id: o.parent ?? null, status: 'active', locked: false, created_at: new Date().toISOString() };
+    const w: WorkspaceInfo = { id: newId(), type, environment: env, title: title.slice(0, 120) || 'Practice workspace', programme: o.programme ?? null, scenario_key: o.scenario_key ?? null, seed: o.seed ?? null, parent_id: o.parent ?? null, status: 'active', locked: false, created_at: new Date().toISOString() };
     reg.workspaces.push(w); this.put(this.regKey(), reg);
     const s: Stored = { seed_version: 0, records: [], activity: [] };
     this.act(s, [{ app: 'workplace', type: 'workspace.created', summary: `Workspace "${w.title}" created`, payload: { type, scenario: o.scenario_key ?? null, seed: o.seed ?? null } }]);
@@ -227,4 +236,79 @@ export class LocalBackend implements WorkplaceBackend {
   async assessments(workspace: string | null = null): Promise<WsResult<{ assessments: AssessmentRow[] }>> {
     return { ok: true, assessments: this.reg().assessments.filter((a) => !workspace || a.workspace_id === workspace) };
   }
+
+  // ---------------------------------------------------------------- Phase 1 safety (offline mirror of the server rules)
+  private safetyKey() { return `${this.key}:safety`; }
+  private datasetsKey() { return `${this.key}:datasets`; }
+  private instances(): Record<string, DatasetInstance & { phone_keys: string[]; emails: string[] }> { return this.get(this.datasetsKey(), {}); }
+  private guard(workspace: string | null, items: { channel: string; app: string | null; data: unknown; kind?: string }[], extra: { channel: string; app: string | null; data: unknown } | null): WsResult<never> | null {
+    const inst = workspace ? this.instances()[workspace] : undefined;
+    const allow: Allow = { phoneKeys: new Set(inst?.phone_keys ?? []) };
+    for (const it of extra ? [...items, extra] : items) {
+      const r = scanData(it.data, allow);
+      if (!r.blocked) continue;
+      const kinds = [...new Set(r.findings.map((f) => f.kind))];
+      const ev: SafetyEvent = { id: newId(), workspace_id: workspace, workspace: this.info(workspace)?.title ?? null, environment: this.info(workspace)?.environment ?? null, channel: it.channel, app: it.app, kinds,
+        rules: [...new Set(r.findings.map((f) => f.rule))], redacted_preview: r.redacted, context: { kind: 'kind' in it ? it.kind : undefined }, status: 'open', created_at: new Date().toISOString(), email: 'offline demonstration student' };
+      this.put(this.safetyKey(), [ev, ...this.get<SafetyEvent[]>(this.safetyKey(), [])].slice(0, 200));
+      return { ok: false, error: { reason: 'blocked_contact', message: explain(r.findings), safety_event_id: ev.id } as { reason: string; message: string } };
+    }
+    return null;
+  }
+  async envAccess(): Promise<WsResult<EnvAccess>> {
+    return { ok: true, admin: false, environments: ENVIRONMENTS.map((e) => ({ ...e, allowed: e.status === 'active', reason: e.status === 'planned' ? 'planned' : 'offline_demo' })), scenarios: {} };
+  }
+  async issueDataset(workspace: string): Promise<WsResult<{ instance: DatasetInstance | null }>> {
+    const w = this.info(workspace);
+    if (!w?.scenario_key || !w.seed) return { ok: true, instance: null };
+    const a = approvedInstance(w.scenario_key, w.seed);
+    if (!a) return { ok: true, instance: null };
+    const inst = { id: newId(), dataset: a.dataset_key, title: 'Approved scenario dataset', company: 'Lumenstack', version: 1, fingerprint: await sha256(a.canonical), rows: a.rows - 1,
+      permitted_transformations: ['clean', 'merge_duplicates', 'format', 'validate', 'segment', 'tag', 'enrich_from_fictional_directory', 'export_within_lab'], issued_at: new Date().toISOString(), imports: [], phone_keys: a.phone_keys, emails: a.emails };
+    this.put(this.datasetsKey(), { ...this.instances(), [workspace]: inst });
+    const { phone_keys: _p, emails: _e, ...pub } = inst;
+    return { ok: true, instance: pub };
+  }
+  async datasetInstance(workspace: string): Promise<WsResult<{ instance: DatasetInstance | null }>> {
+    const i = this.instances()[workspace];
+    if (!i) return { ok: true, instance: null };
+    const { phone_keys: _p, emails: _e, ...pub } = i;
+    return { ok: true, instance: pub };
+  }
+  async datasetImport(workspace: string | null, file: string, fingerprint: string, emails: string[], phoneKeys: string[]): Promise<WsResult<ImportCheck>> {
+    const all = this.instances(); const i = workspace ? all[workspace] : undefined;
+    const rows = emails.length;
+    const ok = i ? emails.filter((e) => i.emails.includes(e.toLowerCase())).length : emails.filter((e) => /(\.|@)(example|test|invalid)$/i.test(e)).length;
+    const phonesOk = !i || phoneKeys.every((k) => i.phone_keys.includes(k));
+    const matched: ImportCheck['matched'] = !i ? 'no_dataset' : fingerprint === i.fingerprint || (ok === rows && phonesOk && rows === i.emails.length) ? 'approved' : ok === rows && phonesOk ? 'approved_subset' : 'partly_unapproved';
+    if (i && workspace) { i.imports = [{ file, rows, matched, at: new Date().toISOString() }, ...(i.imports ?? [])].slice(0, 50); this.put(this.datasetsKey(), all); }
+    return { ok: true, import_id: newId(), matched, rows, approved_rows: ok, unknown_rows: rows - ok };
+  }
+  async guardCheck(channel: string, text: string, workspace: string | null, app?: string): Promise<WsResult<Record<string, never>>> {
+    return this.guard(workspace, [{ channel, app: app ?? null, data: text }], null) ?? ({ ok: true } as WsResult<Record<string, never>>);
+  }
+  async mySafetyEvents(): Promise<WsResult<{ events: SafetyEvent[] }>> { return { ok: true, events: this.get<SafetyEvent[]>(this.safetyKey(), []).slice(0, 50) }; }
+  async adminSafetyQueue(status: string | null): Promise<WsResult<{ events: SafetyEvent[]; counts: Record<string, number> }>> {
+    const all = this.get<SafetyEvent[]>(this.safetyKey(), []);
+    const counts: Record<string, number> = {}; all.forEach((e) => { counts[e.status] = (counts[e.status] ?? 0) + 1; });
+    return { ok: true, counts, events: all.filter((e) => !status || e.status === status).map((e, i, arr) => ({ ...e, previous_events: arr.length - i - 1 })) };
+  }
+  async adminSafetyReview(id: string, decision: 'false_positive' | 'confirmed' | 'dismissed' | 'open', note?: string): Promise<WsResult<Record<string, never>>> {
+    const all = this.get<SafetyEvent[]>(this.safetyKey(), []); const e = all.find((x) => x.id === id);
+    if (!e) return fail('not_found', 'Event not found.');
+    e.status = decision; e.review_note = note ?? null; this.put(this.safetyKey(), all);
+    return { ok: true } as WsResult<Record<string, never>>;
+  }
+  async adminDatasets(): Promise<WsResult<{ datasets: DatasetEntry[] }>> {
+    const inst = Object.values(this.instances());
+    const imports = inst.flatMap((i) => i.imports ?? []);
+    return { ok: true, datasets: [{ key: 'sa.outbound_campaign:leads', title: 'Logistics Expo lead list', company: 'Lumenstack', description: 'Generated per workspace from the workspace seed (offline copy of the registry).', version: 1, status: 'approved', programmes: ['SA', 'CR'], min_level: 1,
+      permitted_transformations: ['clean', 'merge_duplicates', 'format', 'validate', 'segment', 'tag', 'enrich_from_fictional_directory', 'export_within_lab'], approved_by: 'JOVLIS (synthetic, generated)',
+      versions: [{ version: 1, generator: 'lumenstack-leads@2026-12-12.1', records: 150, notes: 'Initial approved version' }], instances: inst.length, imports: imports.length, unapproved_imports: imports.filter((x) => x.matched === 'partly_unapproved').length }] };
+  }
+}
+
+function channelOf(app: string, kind: string): string {
+  return app === 'mail' ? 'internal_email' : app === 'drive' ? 'file_upload' : app === 'documents' ? 'document' : app === 'chat' ? 'team_chat' : app === 'forms' ? 'form'
+    : app === 'sheets' ? 'spreadsheet' : app === 'crm' && (kind === 'workflow' || kind === 'wf_exec') ? 'workflow_input' : app === 'crm' ? 'crm_record' : app === 'vault' ? 'credential_vault' : app;
 }
