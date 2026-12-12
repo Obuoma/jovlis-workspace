@@ -176,7 +176,7 @@ begin
     end loop;
     update lab.ws_state set seed_version = p_seed_version, scenario_started_at = coalesce(scenario_started_at, now()), updated_at = now()
     where owner_id = v_uid;
-    insert into lab.ws_activity (owner_id, app, type, summary) values (v_uid, 'workplace', 'workplace.seeded', 'Synthetic company records loaded');
+    insert into lab.ws_activity (owner_id, app, type, summary, at) values (v_uid, 'workplace', 'workplace.seeded', 'Synthetic company records loaded', clock_timestamp());
   end if;
   return jsonb_build_object('ok', true,
     'workspace', lab_private.ws_info(v_ws),

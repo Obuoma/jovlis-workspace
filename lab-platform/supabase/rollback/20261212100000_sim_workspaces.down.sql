@@ -34,3 +34,6 @@ alter table lab.ws_records drop column if exists workspace_id;
 drop table if exists lab.ws_workspaces;
 create unique index if not exists ws_records_seed on lab.ws_records (owner_id, seed_key) where seed_key is not null;
 -- then re-apply the function bodies of 20261212010000_workplace_store.sql (bootstrap, save, log, reset)
+
+-- 20261212100100_seeded_marker_clock
+alter table lab.ws_activity alter column at set default now();
