@@ -21,7 +21,7 @@ export type View =
   | { name: 'denied'; email: string }
   | { name: 'error'; code: string; description: string };
 
-export const SUPPORT_URL: string = import.meta.env.VITE_SUPPORT_URL || 'https://jovlis.org/';
+export const SUPPORT_URL: string = import.meta.env.VITE_SUPPORT_URL || 'mailto:admin@jovlis.org';
 const IMG = './assets/images/';
 
 function Visual() {
@@ -85,7 +85,7 @@ function Shell({ title, sub, children, labelledBy = 'ja-title' }: { title: strin
           {children}
           <div className="ja-links">
             <a href={PORTAL_URL}>← Return to Student Portal</a>
-            <a href={SUPPORT_URL} target="_blank" rel="noopener">Contact Support</a>
+            <a href={SUPPORT_URL} title="admin@jovlis.org">Contact Support</a>
           </div>
         </div>
         <footer>© {new Date().getFullYear()} JOVLIS School of Technology &amp; Digital Careers. All rights reserved.</footer>
