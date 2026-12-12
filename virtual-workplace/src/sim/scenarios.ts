@@ -26,7 +26,7 @@ export interface ScenarioTemplate {
   dependsOn: string | null;
   apps: string[];
   brief: { subject: string; body: string };
-  starting: { dataset: number | null; domain: { name: string; ageDays: number; auth: 'none' | 'partial' | 'full'; reputation?: number } | null; mailboxLimit: number; problemCampaign?: boolean; emptyCrm: boolean };
+  starting: { dataset: number | null; fileName?: string; domain: { name: string; ageDays: number; auth: 'none' | 'partial' | 'full'; reputation?: number } | null; mailboxLimit: number; problemCampaign?: boolean; emptyCrm: boolean };
   introduces: string[];
   objectives: string[];
   stakeholders: { name: string; role: string; email: string }[];
@@ -245,7 +245,10 @@ export const RECOVERY: ScenarioTemplate = {
 };
 
 export const SCENARIOS: ScenarioTemplate[] = [CRM_SALES, PIPELINE_FOLLOWUP, RECOVERY];
-export const scenarioByKey = (k: string, custom: ScenarioTemplate[] = []) => [...SCENARIOS, ...custom].find((s) => s.key === k);
+/** Templates registered by other modules (for example the Watch and Build exercises); not listed in the scenario library. */
+export const EXTRA_TEMPLATES: ScenarioTemplate[] = [];
+export function registerTemplates(ts: ScenarioTemplate[]) { for (const t of ts) if (!EXTRA_TEMPLATES.some((x) => x.key === t.key)) EXTRA_TEMPLATES.push(t); }
+export const scenarioByKey = (k: string, custom: ScenarioTemplate[] = []) => [...SCENARIOS, ...EXTRA_TEMPLATES, ...custom].find((s) => s.key === k);
 
 export function evaluateSteps(t: ScenarioTemplate, v: View) {
   return t.steps.map((s) => { const def = CHECKS[s.check.type]; const r = def ? def.run(v, s.check.params ?? {}) : { passed: false, detail: `Unknown check "${s.check.type}".` }; return { ...s, ...r }; });

@@ -52,6 +52,7 @@ export function SimBar() {
         </select>
       </label>
       {ws.workspace.locked && <Pill className="border-line"><Lock size={11} aria-hidden />Read-only (submitted)</Pill>}
+      {active && engine.currentRun() && <Pill className="border-line" aria-label="Current mode"><span className="font-semibold">Mode:</span>&nbsp;{ws.workspace.type === 'demo' ? 'Demonstration (not graded)' : MODES.find((m) => m.key === engine.currentRun()!.data.mode)?.label}</Pill>}
       {active && <>
         <span className="inline-flex items-center gap-1.5" aria-live="polite"><Clock size={14} aria-hidden className="text-text-2" /><span className="font-semibold">Simulated time</span> {fmtSim(engine.now())} <span className="text-text-2">(Lagos)</span></span>
         {!ws.workspace.locked && <span className="inline-flex gap-1">

@@ -3,6 +3,7 @@ import { WorkplaceStore, SupabaseBackend, type WorkplaceBackend } from './store'
 import { LocalBackend } from './local';
 import { buildSeed, SEED_VERSION } from './seed';
 import { SimEngine } from '../sim/engine';
+import '../learn/watchBuild'; // registers the Watch and Build exercise templates
 
 const Ctx = createContext<WorkplaceStore | null>(null);
 const SimCtx = createContext<SimEngine | null>(null);

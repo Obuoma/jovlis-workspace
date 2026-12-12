@@ -138,7 +138,7 @@ export class SimEngine {
       for (const p of data.personas) b.add<Persona>('workplace', 'persona', p);
       const folderId = b.add<Folder>('drive', 'folder', { name: 'Campaign files', parent_id: null, colour: '#0054C7' });
       const file = (name: string, content: string) => b.add<DriveFile>('drive', 'file', { name, mime: 'text/csv', size: content.length, folder_id: folderId, content, permission: 'owner', shared_by: SELLER.manager.email });
-      file('Logistics Expo leads.csv', data.csv);
+      file(t.starting.fileName ?? 'Logistics Expo leads.csv', data.csv);
       file('Old suppression list.csv', data.suppressionCsv);
       if (t.starting.problemCampaign) this.prepareProblem(b, data.personas, seed, now);
     }

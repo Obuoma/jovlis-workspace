@@ -172,7 +172,7 @@ function SimLabShell() {
             {!appRoute && <h1 className="sr-only">{title}</h1>}
             {api.kind === 'mock' && !workApp && (
               <p role="note" className="mx-auto mb-5 max-w-6xl rounded-lg border border-[color-mix(in_srgb,var(--gold)_55%,transparent)] bg-[color-mix(in_srgb,var(--gold)_10%,transparent)] px-4 py-2 text-[12.5px]">
-                <strong>Demonstration data.</strong> This preview runs offline with fictional people and companies. Workplace applications keep your work in this browser; the guided CRM exercise resets when the page is reloaded.
+                <strong>Demonstration data.</strong> This preview runs offline with fictional people and companies. Workplace applications and scenarios keep your work in this browser; only the short "classify a new enquiry" CRM exercise resets when the page is reloaded.
               </p>
             )}
             {page}
@@ -183,7 +183,7 @@ function SimLabShell() {
             ))}
           </main>
         </div>
-        {assistant && <WorkplaceAssistant appKey={workApp} assessment={r === '/mode/assessment'} onClose={() => setAssistant(false)} />}
+        {assistant && <WorkplaceAssistant appKey={workApp} assessment={r === '/mode/assessment'} reviewer={isAdmin && view.mode === 'admin'} onClose={() => setAssistant(false)} />}
       </div>
     </div>
   );
@@ -549,6 +549,7 @@ function ModePage({ mode, preview, level, go }: { mode: PracticeMode; preview: L
   return (
     <div className="mx-auto max-w-5xl">
       <PageTitle eyebrow={ws.code === preview.programme ? progOf(preview.programme).workspace : ''} title={label} description={desc} />
+      <Card className="mb-3"><div className="flex flex-wrap items-center gap-3"><div className="min-w-0 flex-1 text-[14px]"><div className="font-semibold">Scenarios in {label}</div><div className="text-[12.5px] text-text-2">Open Scenarios and choose {label} when you start one. The current mode is always shown in the bar above the applications.{mode === 'guided' ? ' Watch and Build is in the side panel.' : ''}</div></div><Button size="sm" onClick={() => go('/scenarios')}>Open Scenarios</Button></div></Card>
       {runnable.length === 0 ? (
         <Card><p className="text-[14px] text-text-2">No application in {progOf(preview.programme).workspace} is built yet, so there is nothing to launch in {label}. The CRM practice in the Customer Operations Centre is the first working slice.</p>
           <div className="mt-3"><Button size="sm" onClick={() => go('/') }>Back to overview</Button></div></Card>
