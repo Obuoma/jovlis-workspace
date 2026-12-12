@@ -288,3 +288,14 @@ describe('workspaces: isolation, snapshots, branches', () => {
     expect(engine.coaching().some((x) => x.data.severity === 'critical' && /executed repeatedly/.test(x.data.message))).toBe(true);
   });
 });
+
+describe('fresh scenarios', () => {
+  it('starts every scenario with no step already complete', async () => {
+    for (const key of ['sa.outbound_campaign', 'cr.deliverability_recovery']) {
+      const { engine } = await open(memStorage(), 'fresh-' + key);
+      expect((await engine.start(key, { mode: 'guided', seed: 'fresh' })).ok).toBe(true);
+      const done = engine.steps().filter((s) => s.passed).map((s) => s.key);
+      expect(done, key).toEqual([]);
+    }
+  });
+});
