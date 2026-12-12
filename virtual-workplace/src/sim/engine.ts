@@ -687,10 +687,21 @@ export class SimEngine {
       return this.flush(b);
     });
     if (!saved) return { error: this.ws.error?.message ?? 'Could not save the result.' };
+    // Formal attempts (Assessment mode or an assessment workspace) are graded on the server from the saved
+    // records; the browser's score is never stored as the result. Offline there is no server, so the result
+    // is recorded as a browser-calculated practice result and labelled that way.
+    const formal = run.data.mode === 'assessment' || this.ws.workspace.type === 'assessment';
+    const grade = this.ws.backend.grade;
+    if (formal && grade) {
+      const g = await grade.call(this.ws.backend, this.ws.workspace.id, run.id, res.score);
+      if (!g.ok) return { error: g.error.message };
+      if (g.locked) await this.ws.load();
+      return { result: { ...res, score: g.score, passed: g.passed, remediation: g.remediation }, locked: !!g.locked, gradedBy: 'server' as const, integrityOk: g.integrity_ok, clientScore: res.score };
+    }
     const r = await this.ws.backend.submit(this.ws.workspace.id, run.data.scenario_key, run.data.mode, res.score, res.passed, res.remediation, { categories: res.categories.map((c) => ({ key: c.key, score: c.score, weight: c.weight })), violations: res.violations, seed: run.data.seed });
     if (!r.ok) return { error: r.error.message };
     if (r.locked) await this.ws.load();
-    return { result: res, locked: !!r.locked };
+    return { result: res, locked: !!r.locked, gradedBy: 'client' as const };
   }
   async resolveCoaching(id: string) { const c = this.ws.get(id) as Rec<Coaching> | undefined; if (!c) return; await this.ws.save([this.ws.patch(c, { resolved: true })]); }
 

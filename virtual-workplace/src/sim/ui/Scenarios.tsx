@@ -208,6 +208,7 @@ function Assessment() {
   useEffect(() => { void engine.markScoresViewed(); void engine.ws.backend.assessments(engine.ws.workspace.id).then((r) => { if (r.ok) setHistory(r.assessments); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const hide = run.data.mode === 'assessment' && !run.data.submitted;
   const saved = run.data.assessment;
+  const official = history.find((h) => h.graded_by === 'server' && h.scenario_key === run.data.scenario_key);
   return (
     <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <section className="space-y-3">
@@ -231,12 +232,24 @@ function Assessment() {
       <aside className="space-y-3 text-[13px]">
         <div className="rounded-xl border border-line bg-surface p-4">
           <h3 className="font-semibold">{run.data.mode === 'assessment' ? 'Submit assessment' : 'Record this result'}</h3>
-          <p className="mt-1 text-text-2">{run.data.mode === 'assessment' ? 'Your score and breakdown are saved, and the workspace becomes read-only.' : 'Saves the current score to your record. You can keep working and record again.'}</p>
-          <Button className="mt-2" variant="primary" disabled={engine.ws.workspace.locked} onClick={async () => { const r = await engine.submit(run); setMsg(r && 'error' in r ? r.error ?? 'Failed.' : r && 'result' in r ? `Saved: ${r.result?.score}/100${r.locked ? '. Workspace locked.' : ''}` : 'Nothing to submit.'); }}>{run.data.mode === 'assessment' ? 'Submit for assessment' : 'Record result'}</Button>
+          <p className="mt-1 text-text-2">{run.data.mode === 'assessment' ? (engine.ws.backend.grade ? 'Your saved work is graded on the server, and the workspace becomes read-only.' : 'Offline preview: there is no grading server here, so the result is saved in this browser as practice only.') : 'Saves the current score to your record as a practice result. You can keep working and record again.'}</p>
+          <Button className="mt-2" variant="primary" disabled={engine.ws.workspace.locked} onClick={async () => {
+            const r = await engine.submit(run);
+            if (!r) return setMsg('Nothing to submit.');
+            if ('error' in r) return setMsg(r.error ?? 'Failed.');
+            const score = `${r.result.score}/100${r.result.remediation ? ', remediation required' : r.result.passed ? ', passed' : ', not yet passed'}`;
+            setMsg(r.gradedBy === 'server'
+              ? `Graded on the server: ${score}.${r.integrityOk === false ? ' The scenario\'s hidden data had been changed, so this attempt cannot pass.' : ''}${r.locked ? ' Workspace locked.' : ''}`
+              : run.data.mode === 'assessment'
+                ? `Saved in this browser as a practice result: ${score}. It is not formal evidence: formal assessments are graded on the server when you are signed in.${r.locked ? ' Workspace locked.' : ''}`
+                : `Saved as a practice result: ${score} (calculated in your browser).`);
+            void engine.ws.backend.assessments(engine.ws.workspace.id).then((x) => { if (x.ok) setHistory(x.assessments); });
+          }}>{run.data.mode === 'assessment' ? 'Submit for assessment' : 'Record result'}</Button>
           {msg && <p className="mt-2" role="status">{msg}</p>}
         </div>
-        {saved && <div className="rounded-xl border border-line bg-surface p-4"><h3 className="font-semibold">Saved result</h3><p className="text-text-2">{saved.score}/100 on {fmtSim(saved.at)}{saved.remediation ? ' · remediation required' : saved.passed ? ' · passed' : ''}</p></div>}
-        {history.length > 0 && <div className="rounded-xl border border-line bg-surface p-4"><h3 className="font-semibold">History</h3><ul className="text-text-2">{history.map((h) => <li key={h.id}>{new Date(h.submitted_at).toLocaleString('en-GB')}: {h.score}/100 ({h.mode})</li>)}</ul></div>}
+        {official ? <div className="rounded-xl border border-line bg-surface p-4"><h3 className="font-semibold">Official result</h3><p className="text-text-2">{official.score}/100, graded on the server{official.remediation ? ' · remediation required' : official.passed ? ' · passed' : ' · not yet passed'}{official.integrity_ok === false ? ' · hidden scenario data was changed' : ''}</p></div>
+          : saved && <div className="rounded-xl border border-line bg-surface p-4"><h3 className="font-semibold">Saved result</h3><p className="text-text-2">{saved.score}/100 on {fmtSim(saved.at)}{saved.remediation ? ' · remediation required' : saved.passed ? ' · passed' : ''} · calculated in your browser</p></div>}
+        {history.length > 0 && <div className="rounded-xl border border-line bg-surface p-4"><h3 className="font-semibold">History</h3><ul className="text-text-2">{history.map((h) => <li key={h.id}>{new Date(h.submitted_at).toLocaleString('en-GB')}: {h.score}/100 ({MODES.find((m) => m.key === h.mode)?.label ?? h.mode}, {h.graded_by === 'server' ? 'graded on the server' : 'browser, practice only'})</li>)}</ul></div>}
       </aside>
     </div>
   );

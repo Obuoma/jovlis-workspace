@@ -216,7 +216,7 @@ export class LocalBackend implements WorkplaceBackend {
     const reg = this.reg();
     const info = this.info(workspace); if (!info) return fail('workspace_not_found', 'That workspace does not exist.');
     if (info.locked) return fail('workspace_locked', 'This assessment has been submitted, so its workspace is read-only.');
-    const row: AssessmentRow = { id: newId(), workspace_id: workspace, scenario_key: scenario, mode, score: Math.max(0, Math.min(100, Math.round(score))), passed, remediation, breakdown: breakdown as Record<string, unknown>, submitted_at: new Date().toISOString() };
+    const row: AssessmentRow = { id: newId(), workspace_id: workspace, scenario_key: scenario, mode, score: Math.max(0, Math.min(100, Math.round(score))), passed, remediation, breakdown: breakdown as Record<string, unknown>, submitted_at: new Date().toISOString(), graded_by: 'client', client_score: Math.max(0, Math.min(100, Math.round(score))) };
     reg.assessments = [row, ...reg.assessments].slice(0, 100);
     const w = reg.workspaces.find((x) => x.id === workspace);
     if (w && w.type === 'assessment') { w.locked = true; w.status = 'submitted'; }

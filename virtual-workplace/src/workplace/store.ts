@@ -33,7 +33,10 @@ export interface ScenarioResult { started: boolean; meeting_id: string | null; c
 export type WorkspaceType = 'programme' | 'task' | 'assessment' | 'demo';
 export interface WorkspaceInfo { id: string | null; type: WorkspaceType; title: string; programme?: string | null; scenario_key?: string | null; seed?: string | null; parent_id?: string | null; status: 'active' | 'submitted' | 'archived'; locked: boolean; created_at?: string; records?: number; snapshots?: number }
 export interface SnapshotInfo { id: string; label: string; kind: string; records: number; created_at: string }
-export interface AssessmentRow { id: string; workspace_id: string | null; scenario_key: string; mode: string; score: number; passed: boolean; remediation: boolean; breakdown: Record<string, unknown>; submitted_at: string }
+export interface AssessmentRow { id: string; workspace_id: string | null; scenario_key: string; mode: string; score: number; passed: boolean; remediation: boolean; breakdown: Record<string, unknown>; submitted_at: string;
+  /** 'server' = graded by the lab-grade Edge Function from the saved records (formal); 'client' = browser-calculated (practice only) */
+  graded_by?: 'client' | 'server'; client_score?: number | null; integrity_ok?: boolean }
+export interface ServerGrade { assessment_id: string; locked: boolean; graded_by: 'server'; grader: string; score: number; passed: boolean; remediation: boolean; integrity_ok: boolean; client_score: number | null }
 export interface HistoryRow { version: number; data: unknown; deleted: boolean; changed_at: string }
 export const PROGRAMME_WS: WorkspaceInfo = { id: null, type: 'programme', title: 'Programme workspace', status: 'active', locked: false };
 
@@ -55,6 +58,8 @@ export interface WorkplaceBackend {
   history(record: string): Promise<WsResult<{ history: HistoryRow[] }>>;
   submit(workspace: string | null, scenario: string, mode: string, score: number, passed: boolean, remediation: boolean, breakdown: unknown): Promise<WsResult<{ assessment_id: string; locked: boolean }>>;
   assessments(workspace?: string | null): Promise<WsResult<{ assessments: AssessmentRow[] }>>;
+  /** Formal grading on the server (Supabase only). Offline there is no server, so nothing is formal. */
+  grade?(workspace: string | null, runId: string | null, clientScore: number): Promise<WsResult<ServerGrade>>;
 }
 
 export const uuid = (): string =>
@@ -239,6 +244,20 @@ export class SupabaseBackend implements WorkplaceBackend {
     return this.rpc<{ assessment_id: string; locked: boolean }>('lab_ws_submit', { p_workspace: workspace, p_scenario: scenario, p_mode: mode, p_score: score, p_passed: passed, p_remediation: remediation, p_breakdown: breakdown });
   }
   assessments(workspace: string | null = null) { return this.rpc<{ assessments: AssessmentRow[] }>('lab_ws_assessments', { p_workspace: workspace }); }
+  /** Asks the lab-grade Edge Function to grade the saved records of this workspace. The browser's score is sent only for comparison. */
+  async grade(workspace: string | null, runId: string | null, clientScore: number): Promise<WsResult<ServerGrade>> {
+    let res: Response;
+    try {
+      res = await fetch(`${this.url}/functions/v1/lab-grade`, {
+        method: 'POST',
+        headers: { apikey: this.key, Authorization: `Bearer ${this.token() ?? ''}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspace_id: workspace, run_id: /^[0-9a-f-]{36}$/i.test(runId ?? '') ? runId : null, client_score: clientScore }),
+      });
+    } catch {
+      return { ok: false, error: { reason: 'network', message: 'You appear to be offline. Your work is saved; submit again when you are back online.' } };
+    }
+    try { return (await res.json()) as WsResult<ServerGrade>; } catch { return { ok: false, error: { reason: 'server', message: 'The grading server did not answer. Your work is saved; try again.' } }; }
+  }
   /** administrators only (the server refuses everyone else) */
   adminReview(limit = 50) { return this.rpc<{ assessments: (AssessmentRow & { owner_id: string; seed: string | null })[]; workspaces: (WorkspaceInfo & { owner_id: string })[] }>('lab_admin_ws_review', { p_limit: limit }); }
 }

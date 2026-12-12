@@ -102,6 +102,9 @@ begin
     wasm := (r#>>'{workspace,id}')::uuid;
     r := public.lab_ws_save(jsonb_build_array(jsonb_build_object('id', ca, 'app','crm','kind','contact','data','{"first":"Asm"}'::jsonb)), '[]'::jsonb, wasm);
     r := public.lab_ws_submit(wasm, 'cr.deliverability_recovery', 'assessment', 64, false, true, '{"violations":["sent to opted-out"]}'::jsonb);
+    results := results || jsonb_build_object('name','the browser cannot record an assessment score (server grading required)','pass', r#>>'{error,reason}' = 'server_grading_required', 'detail', r);
+    -- what the lab-grade Edge Function does with the service role after grading the saved records
+    r := public.lab_grade_record(s1, wasm, 'cr.deliverability_recovery', 'assessment', null, 64, false, true, '{"violations":["sent to opted-out"]}'::jsonb, 64, 'test', '{"mismatches":[]}'::jsonb);
     results := results || jsonb_build_object('name','submitting an assessment saves the score and locks the workspace','pass', (r->>'ok')::boolean and (r->>'locked')::boolean, 'detail', r);
     r := public.lab_ws_save(jsonb_build_array(jsonb_build_object('id', ca, 'app','crm','kind','contact','data','{"first":"Changed"}'::jsonb)), '[]'::jsonb, wasm);
     results := results || jsonb_build_object('name','a submitted assessment workspace refuses changes','pass', r#>>'{error,reason}' = 'workspace_locked', 'detail', r);
