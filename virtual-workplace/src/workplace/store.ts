@@ -29,13 +29,32 @@ export interface Boot { records: Rec[]; activity: Activity[]; apps: Record<strin
 export interface ScenarioCheck { key: string; label: string; passed: boolean; observed?: number }
 export interface ScenarioResult { started: boolean; meeting_id: string | null; checks: ScenarioCheck[] }
 
+/** One isolated business environment. The programme workspace has id null. */
+export type WorkspaceType = 'programme' | 'task' | 'assessment' | 'demo';
+export interface WorkspaceInfo { id: string | null; type: WorkspaceType; title: string; programme?: string | null; scenario_key?: string | null; seed?: string | null; parent_id?: string | null; status: 'active' | 'submitted' | 'archived'; locked: boolean; created_at?: string; records?: number; snapshots?: number }
+export interface SnapshotInfo { id: string; label: string; kind: string; records: number; created_at: string }
+export interface AssessmentRow { id: string; workspace_id: string | null; scenario_key: string; mode: string; score: number; passed: boolean; remediation: boolean; breakdown: Record<string, unknown>; submitted_at: string }
+export interface HistoryRow { version: number; data: unknown; deleted: boolean; changed_at: string }
+export const PROGRAMME_WS: WorkspaceInfo = { id: null, type: 'programme', title: 'Programme workspace', status: 'active', locked: false };
+
 export interface WorkplaceBackend {
   readonly kind: 'local' | 'supabase';
-  bootstrap(seed: SeedRec[], seedVersion: number): Promise<WsResult<Boot>>;
-  save(changes: Change[], activity: ActivityIn[]): Promise<WsResult<{ records: Rec[] }>>;
-  log(activity: ActivityIn[]): Promise<WsResult<Record<string, never>>>;
-  reset(app?: AppKey | null): Promise<WsResult<{ records_reset: number }>>;
+  bootstrap(seed: SeedRec[], seedVersion: number, workspace?: string | null, useLast?: boolean): Promise<WsResult<Boot & { workspace?: WorkspaceInfo }>>;
+  save(changes: Change[], activity: ActivityIn[], workspace?: string | null): Promise<WsResult<{ records: Rec[] }>>;
+  log(activity: ActivityIn[], workspace?: string | null): Promise<WsResult<Record<string, never>>>;
+  reset(app?: AppKey | null, workspace?: string | null): Promise<WsResult<{ records_reset: number }>>;
   scenarioCheck(): Promise<WsResult<ScenarioResult>>;
+  // workspace manager
+  workspaces(): Promise<WsResult<{ workspaces: WorkspaceInfo[]; active: string | null }>>;
+  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, opts?: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null }): Promise<WsResult<{ workspace: WorkspaceInfo }>>;
+  archiveWorkspace(id: string): Promise<WsResult<Record<string, never>>>;
+  snapshot(workspace: string | null, label: string, kind?: string): Promise<WsResult<{ snapshot_id: string; records: number }>>;
+  snapshots(workspace: string | null): Promise<WsResult<{ snapshots: SnapshotInfo[] }>>;
+  restore(snapshot: string): Promise<WsResult<{ records: number; hidden: number }>>;
+  branch(snapshot: string, title: string, type?: 'task' | 'assessment'): Promise<WsResult<{ workspace: WorkspaceInfo; records: number }>>;
+  history(record: string): Promise<WsResult<{ history: HistoryRow[] }>>;
+  submit(workspace: string | null, scenario: string, mode: string, score: number, passed: boolean, remediation: boolean, breakdown: unknown): Promise<WsResult<{ assessment_id: string; locked: boolean }>>;
+  assessments(workspace?: string | null): Promise<WsResult<{ assessments: AssessmentRow[] }>>;
 }
 
 export const uuid = (): string =>
@@ -56,6 +75,9 @@ export class WorkplaceStore {
   error: WsError | null = null;
   saving = 0;
   lastSavedAt: string | null = null;
+  /** the workspace these records belong to; every save goes to it */
+  workspace: WorkspaceInfo = PROGRAMME_WS;
+  private wanted: { id: string | null; useLast: boolean } = { id: null, useLast: true };
   private listeners = new Set<() => void>();
   private serverVersion = new Map<string, number>();
   private queue: Promise<unknown> = Promise.resolve();
@@ -70,8 +92,10 @@ export class WorkplaceStore {
 
   async load() {
     this.status = 'loading'; this.emit();
-    const r = await this.backend.bootstrap(this.seed(), this.seedVersion);
+    const r = await this.backend.bootstrap(this.seed(), this.seedVersion, this.wanted.id, this.wanted.useLast);
     if (!r.ok) { this.status = 'error'; this.error = r.error; this.emit(); return; }
+    this.workspace = r.workspace ?? PROGRAMME_WS;
+    this.wanted = { id: this.workspace.id, useLast: false };
     this.recs = new Map(r.records.map((x) => [x.id, x]));
     this.serverVersion = new Map(r.records.map((x) => [x.id, x.version]));
     this.activity = r.activity; this.apps = r.apps; this.usage = r.usage; this.limits = r.limits;
@@ -119,7 +143,8 @@ export class WorkplaceStore {
         const known = c.id ? this.serverVersion.get(c.id) : undefined;
         if (known !== undefined) c.expected_version = known; else delete c.expected_version;
       }
-      return changes.length ? this.backend.save(changes, activity) : this.backend.log(activity).then((x) => (x.ok ? { ok: true as const, records: [] as Rec[] } : x));
+      const wsId = this.workspace.id;
+      return changes.length ? this.backend.save(changes, activity, wsId) : this.backend.log(activity, wsId).then((x) => (x.ok ? { ok: true as const, records: [] as Rec[] } : x));
     };
     const ids = changes.map((c) => c.id!);
     ids.forEach((id) => this.inflight.set(id, (this.inflight.get(id) ?? 0) + 1));
@@ -147,8 +172,26 @@ export class WorkplaceStore {
   log(activity: ActivityIn[]) { return this.save([], activity); }
   clearError() { this.error = null; this.emit(); }
 
+  /** Open another of the student's workspaces (null = programme workspace). */
+  async switchWorkspace(id: string | null) {
+    await this.queue;
+    this.wanted = { id, useLast: false };
+    this.recs = new Map(); this.serverVersion = new Map(); this.activity = [];
+    await this.load();
+  }
+
+  /** Saves more than the server accepts in one call, in order, in chunks. Not atomic across chunks. */
+  async saveMany(changes: Change[], activity: ActivityIn[] = [], chunk = 180): Promise<boolean> {
+    if (changes.length <= chunk) return this.save(changes, activity);
+    for (let i = 0; i < changes.length; i += chunk) {
+      const ok = await this.save(changes.slice(i, i + chunk), i + chunk >= changes.length ? activity : []);
+      if (!ok) return false;
+    }
+    return true;
+  }
+
   async reset(app?: AppKey | null) {
-    const r = await this.backend.reset(app ?? null);
+    const r = await this.backend.reset(app ?? null, this.workspace.id);
     if (!r.ok) { this.error = r.error; this.emit(); return false; }
     await this.load();
     return true;
@@ -177,9 +220,23 @@ export class SupabaseBackend implements WorkplaceBackend {
     }
     return (await res.json()) as WsResult<T>;
   }
-  bootstrap(seed: SeedRec[], seedVersion: number) { return this.rpc<Boot>('lab_ws_bootstrap', { p_seed: seed, p_seed_version: seedVersion }); }
-  save(changes: Change[], activity: ActivityIn[]) { return this.rpc<{ records: Rec[] }>('lab_ws_save', { p_records: changes, p_activity: activity }); }
-  log(activity: ActivityIn[]) { return this.rpc<Record<string, never>>('lab_ws_log', { p_activity: activity }); }
-  reset(app?: AppKey | null) { return this.rpc<{ records_reset: number }>('lab_ws_reset', { p_app: app ?? null }); }
+  bootstrap(seed: SeedRec[], seedVersion: number, workspace: string | null = null, useLast = false) { return this.rpc<Boot & { workspace?: WorkspaceInfo }>('lab_ws_bootstrap', { p_seed: seed, p_seed_version: seedVersion, p_workspace: workspace, p_use_last: useLast }); }
+  save(changes: Change[], activity: ActivityIn[], workspace: string | null = null) { return this.rpc<{ records: Rec[] }>('lab_ws_save', { p_records: changes, p_activity: activity, p_workspace: workspace }); }
+  log(activity: ActivityIn[], workspace: string | null = null) { return this.rpc<Record<string, never>>('lab_ws_log', { p_activity: activity, p_workspace: workspace }); }
+  reset(app?: AppKey | null, workspace: string | null = null) { return this.rpc<{ records_reset: number }>('lab_ws_reset', { p_app: app ?? null, p_workspace: workspace }); }
   scenarioCheck() { return this.rpc<ScenarioResult>('lab_ws_scenario_check', { p_scenario: 'va.exec_meeting' }); }
+  workspaces() { return this.rpc<{ workspaces: WorkspaceInfo[]; active: string | null }>('lab_ws_workspaces', {}); }
+  createWorkspace(type: Exclude<WorkspaceType, 'programme'>, title: string, o: { programme?: string; scenario_key?: string; seed?: string; parent?: string | null } = {}) {
+    return this.rpc<{ workspace: WorkspaceInfo }>('lab_ws_create_workspace', { p_type: type, p_title: title, p_programme: o.programme ?? null, p_scenario_key: o.scenario_key ?? null, p_seed: o.seed ?? null, p_parent: o.parent ?? null });
+  }
+  archiveWorkspace(id: string) { return this.rpc<Record<string, never>>('lab_ws_archive_workspace', { p_workspace: id }); }
+  snapshot(workspace: string | null, label: string, kind = 'manual') { return this.rpc<{ snapshot_id: string; records: number }>('lab_ws_snapshot', { p_workspace: workspace, p_label: label, p_kind: kind }); }
+  snapshots(workspace: string | null) { return this.rpc<{ snapshots: SnapshotInfo[] }>('lab_ws_snapshots', { p_workspace: workspace }); }
+  restore(snapshot: string) { return this.rpc<{ records: number; hidden: number }>('lab_ws_restore', { p_snapshot: snapshot }); }
+  branch(snapshot: string, title: string, type: 'task' | 'assessment' = 'task') { return this.rpc<{ workspace: WorkspaceInfo; records: number }>('lab_ws_branch', { p_snapshot: snapshot, p_title: title, p_type: type }); }
+  history(record: string) { return this.rpc<{ history: HistoryRow[] }>('lab_ws_history', { p_record: record }); }
+  submit(workspace: string | null, scenario: string, mode: string, score: number, passed: boolean, remediation: boolean, breakdown: unknown) {
+    return this.rpc<{ assessment_id: string; locked: boolean }>('lab_ws_submit', { p_workspace: workspace, p_scenario: scenario, p_mode: mode, p_score: score, p_passed: passed, p_remediation: remediation, p_breakdown: breakdown });
+  }
+  assessments(workspace: string | null = null) { return this.rpc<{ assessments: AssessmentRow[] }>('lab_ws_assessments', { p_workspace: workspace }); }
 }

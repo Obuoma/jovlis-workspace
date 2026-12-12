@@ -25,9 +25,9 @@ begin
 
     -- ------------------------------------------------ privileges
     results := results || jsonb_build_object('name','visitors who are not signed in cannot call any workplace function','pass',
-      not has_function_privilege('anon','public.lab_ws_bootstrap(jsonb,int)','execute')
-      and not has_function_privilege('anon','public.lab_ws_save(jsonb,jsonb)','execute')
-      and not has_function_privilege('anon','public.lab_ws_reset(text)','execute')
+      not has_function_privilege('anon','public.lab_ws_bootstrap(jsonb,int,uuid,boolean)','execute')
+      and not has_function_privilege('anon','public.lab_ws_save(jsonb,jsonb,uuid)','execute')
+      and not has_function_privilege('anon','public.lab_ws_reset(text,uuid)','execute')
       and not has_function_privilege('anon','public.lab_ws_scenario_check(text)','execute'));
     results := results || jsonb_build_object('name','signed-in users cannot read or write the workplace tables directly','pass',
       not has_table_privilege('authenticated','lab.ws_records','select')

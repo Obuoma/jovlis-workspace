@@ -81,13 +81,17 @@ export function zoned(date: string, hhmm: string, tz: string): string {
   return new Date(guess.getTime() - off * 60000).toISOString();
 }
 export const addDays = (date: string, n: number) => { const d = new Date(`${date}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
-export const todayIn = (tz: string) => partsIn(new Date(), tz).date;
+/** Current time for every application: the shared virtual clock when a scenario runs, otherwise real time. */
+let clockOffset = 0;
+export const setClockOffset = (ms: number) => { clockOffset = ms; };
+export const nowDate = () => new Date(Date.now() + clockOffset);
+export const todayIn = (tz: string) => partsIn(nowDate(), tz).date;
 /** Monday of the week containing date (ISO weeks). */
 export const mondayOf = (date: string) => { const d = new Date(`${date}T12:00:00Z`); const dow = (d.getUTCDay() + 6) % 7; return addDays(date, -dow); };
 export const fmtTime = (iso: string, tz: string) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit' }).format(new Date(iso));
 export const fmtDate = (date: string, opts: Intl.DateTimeFormatOptions = { weekday: 'short', day: 'numeric', month: 'short' }) => new Intl.DateTimeFormat('en-GB', { ...opts, timeZone: 'UTC' }).format(new Date(`${date}T12:00:00Z`));
 export function fmtWhen(iso: string) {
-  const d = new Date(iso); const now = new Date();
+  const d = new Date(iso); const now = nowDate();
   if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const diff = (now.getTime() - d.getTime()) / 86400000;
   if (diff < 6 && diff > 0) return d.toLocaleDateString('en-GB', { weekday: 'short' });

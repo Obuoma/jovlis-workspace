@@ -4,8 +4,9 @@
  */
 import type { Rec, WorkplaceStore, Change } from './store';
 import { uuid } from './store';
-import { ME, PEOPLE, displayName, escapeHtml, fmtDate, fmtTime, partsIn, personByEmail, htmlToText, WORK_TZ, type CalEvent, type Doc, type Email, type Task, type Folder, type Contact } from './model';
+import { ME, PEOPLE, displayName, escapeHtml, fmtDate, fmtTime, partsIn, personByEmail, htmlToText, nowDate, WORK_TZ, type CalEvent, type Doc, type Email, type Task, type Folder, type Contact } from './model';
 
+import { simHooks } from '../sim/hooks';
 export const SAFE_DOMAIN = /@[a-z0-9.-]+\.example$/i;
 
 /** Agenda template for a meeting. */
@@ -56,13 +57,14 @@ export async function sendEmail(ws: WorkplaceStore, draft: { id?: string; to: st
   const bad = all.filter((a) => !SAFE_DOMAIN.test(a));
   if (bad.length) return { ok: false, error: `The Simulation Lab only delivers to fictional addresses ending in .example. Remove: ${bad.join(', ')}` };
   if (!draft.subject.trim()) return { ok: false, error: 'Add a subject.' };
-  const now = new Date().toISOString();
+  const now = nowDate().toISOString();
   const data: Email = { folder: 'sent', thread_id: draft.thread_id ?? uuid(), from: { name: ME.name, email: ME.email }, to: draft.to, cc: draft.cc, subject: draft.subject, body: draft.body, at: now, read: true, starred: false, labels: [], attachments: draft.attachments, in_reply_to: draft.in_reply_to ?? null };
   const prev = draft.id ? ws.get(draft.id) : undefined;
   const change: Change = prev ? { id: prev.id, app: 'mail', kind: 'email', data } : ws.draft('mail', 'email', data);
   const ok = await ws.save([change], [{ app: 'mail', type: 'mail.sent', record_id: change.id, summary: `Email sent: "${draft.subject}"`, payload: { to: draft.to, cc: draft.cc, thread_id: data.thread_id, simulated: true } }]);
   if (!ok) return { ok: false, error: ws.error?.message };
   scheduleReplies(ws, { ...data }, change.id!);
+  simHooks.emailSent?.(change.id!, data);
   return { ok: true, id: change.id };
 }
 
@@ -91,7 +93,7 @@ function scheduleReplies(ws: WorkplaceStore, sent: Email, sentId: string) {
     const p = personByEmail(addr)!;
     const t = setTimeout(() => {
       replyTimers.delete(t);
-      const reply: Email = { folder: 'inbox', thread_id: sent.thread_id, from: { name: p.name, email: p.email }, to: [ME.email], cc: [], subject: sent.subject.startsWith('Re:') ? sent.subject : `Re: ${sent.subject}`, body: body.split('\n\n').map((x) => `<p>${escapeHtml(x).replace(/\n/g, '<br>')}</p>`).join(''), at: new Date().toISOString(), read: false, starred: false, labels: [], attachments: [], in_reply_to: sentId, simulated: true };
+      const reply: Email = { folder: 'inbox', thread_id: sent.thread_id, from: { name: p.name, email: p.email }, to: [ME.email], cc: [], subject: sent.subject.startsWith('Re:') ? sent.subject : `Re: ${sent.subject}`, body: body.split('\n\n').map((x) => `<p>${escapeHtml(x).replace(/\n/g, '<br>')}</p>`).join(''), at: nowDate().toISOString(), read: false, starred: false, labels: [], attachments: [], in_reply_to: sentId, simulated: true };
       const c = ws.draft('mail', 'email', reply);
       void ws.save([c], [{ app: 'mail', type: 'mail.received', record_id: c.id, summary: `Simulated reply from ${p.name}`, payload: { thread_id: sent.thread_id, simulated: true } }]);
     }, 3500 + i * 2000);
@@ -112,12 +114,13 @@ export async function saveEvent(ws: WorkplaceStore, data: CalEvent, existing?: R
     acts.push({ app: 'calendar' as const, type: 'calendar.event_created', record_id: id, summary: `Event "${data.title}" scheduled`, payload: { source_record: data.source_record ?? null } });
     if (guests.length && guests.every((g) => SAFE_DOMAIN.test(g))) {
       const when = `${fmtDate(partsIn(data.start, WORK_TZ).date, { weekday: 'long', day: 'numeric', month: 'long' })}, ${fmtTime(data.start, WORK_TZ)} to ${fmtTime(data.end, WORK_TZ)} (Lagos time)`;
-      const inv = ws.draft<Email>('mail', 'email', { folder: 'sent', thread_id: uuid(), from: { name: ME.name, email: ME.email }, to: guests, cc: [], subject: `Invitation: ${data.title}`, body: `<p>You are invited to <strong>${escapeHtml(data.title)}</strong>.</p><p>${when}<br>${escapeHtml(data.location || 'Video call')}</p>`, at: new Date().toISOString(), read: true, starred: false, labels: ['Calendar'], attachments: [], simulated: true });
+      const inv = ws.draft<Email>('mail', 'email', { folder: 'sent', thread_id: uuid(), from: { name: ME.name, email: ME.email }, to: guests, cc: [], subject: `Invitation: ${data.title}`, body: `<p>You are invited to <strong>${escapeHtml(data.title)}</strong>.</p><p>${when}<br>${escapeHtml(data.location || 'Video call')}</p>`, at: nowDate().toISOString(), read: true, starred: false, labels: ['Calendar'], attachments: [], simulated: true });
       changes.push(inv);
       acts.push({ app: 'mail' as const, type: 'mail.invitation_sent', record_id: inv.id, summary: `Invitation sent for "${data.title}" (simulated)`, payload: { event_id: id } });
     }
   }
   const ok = await ws.save(changes, acts);
+  if (ok) simHooks.eventSaved?.(id, { ...(ws.get(id)?.data as CalEvent) }, !existing);
   return ok ? id : null;
 }
 

@@ -7,10 +7,10 @@ import { ArrowDownUp, Building2, Contact as ContactIcon, Copy, Download, GitMerg
 import { Button } from '../../design-system/components/ui';
 import { useWorkplace } from '../context';
 import { AppFrame, Avatar, Empty, ErrorBar, Field, IconBtn, Input, Modal, Pill, RailItem, RailLabel, SaveState, Search, Select, TextArea, Toolbar, download, parseCsv, toCsv, cx } from '../kit';
-import { addDays, fmtDate, fmtWhen, ME, todayIn, TEAM, WORK_TZ, type CalEvent, type Company, type Contact, type Deal, type DealStage, type Email, type Lifecycle, type Note, type Project, type Task } from '../model';
+import { addDays, fmtDate, fmtWhen, ME, todayIn, TEAM, WORK_TZ, type CalEvent, type Company, type Contact, type Deal, type DealStage, type DriveFile, type Email, type Lifecycle, type Note, type Project, type Task } from '../model';
 import { contactName } from '../actions';
 import { openApp, useFocus } from '../nav';
-import type { Change, Rec, WorkplaceStore } from '../store';
+import type { Rec, WorkplaceStore } from '../store';
 
 export const LIFECYCLE: { key: Lifecycle; label: string; colour: string }[] = [
   { key: 'lead', label: 'Lead', colour: '#0EA5E9' }, { key: 'prospect', label: 'Prospect', colour: '#7C3AED' }, { key: 'customer', label: 'Customer', colour: '#16A34A' }, { key: 'former_customer', label: 'Former customer', colour: '#64748B' },
@@ -22,34 +22,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const money = (n: number, c = 'USD') => new Intl.NumberFormat('en-GB', { style: 'currency', currency: c, maximumFractionDigits: 0 }).format(n);
 type Section = 'contacts' | 'companies' | 'deals' | 'duplicates';
 
-/** Groups of contacts that look like the same person: same email, or same first initial + last name at the same company. */
-export function duplicateGroups(contacts: Rec<Contact>[]): Rec<Contact>[][] {
-  const parent = new Map<string, string>();
-  const find = (x: string): string => (parent.get(x) === x ? x : (parent.set(x, find(parent.get(x)!)), parent.get(x)!));
-  contacts.forEach((c) => parent.set(c.id, c.id));
-  const union = (a: string, b: string) => parent.set(find(a), find(b));
-  const by = new Map<string, string>();
-  for (const c of contacts) {
-    const keys = [`e:${c.data.email.toLowerCase().trim()}`, `n:${c.data.first.trim()[0]?.toLowerCase()}|${c.data.last.trim().toLowerCase()}|${c.data.company_id ?? ''}`];
-    for (const k of keys) { if (k.endsWith('|') && !c.data.company_id) continue; const o = by.get(k); if (o) union(o, c.id); else by.set(k, c.id); }
-  }
-  const groups = new Map<string, Rec<Contact>[]>();
-  for (const c of contacts) groups.set(find(c.id), [...(groups.get(find(c.id)) ?? []), c]);
-  return [...groups.values()].filter((g) => g.length > 1);
-}
-
-/** Merge contacts into the primary: union tags and custom fields, keep stage of the primary, re-point notes, deals and tasks. */
-export function mergeChanges(ws: WorkplaceStore, primary: Rec<Contact>, others: Rec<Contact>[]): Change[] {
-  const data: Contact = { ...primary.data, tags: [...new Set([primary.data.tags, ...others.map((o) => o.data.tags)].flat())], custom: Object.assign({}, ...others.map((o) => o.data.custom).reverse(), primary.data.custom) };
-  for (const o of others) { if (!data.phone && o.data.phone) data.phone = o.data.phone; if (!data.title && o.data.title) data.title = o.data.title; }
-  const ids = new Set(others.map((o) => o.id));
-  const changes: Change[] = [ws.patch(primary, data)];
-  ws.list<Note>('note', (n) => ids.has(n.data.target_id)).forEach((n) => changes.push(ws.patch(n, { target_id: primary.id })));
-  ws.list<Deal>('deal', (d) => !!d.data.contact_id && ids.has(d.data.contact_id)).forEach((d) => changes.push(ws.patch(d, { contact_id: primary.id })));
-  ws.list<Task>('task', (t) => !!t.data.contact_id && ids.has(t.data.contact_id)).forEach((t) => changes.push(ws.patch(t, { contact_id: primary.id })));
-  others.forEach((o) => changes.push(ws.remove(o)));
-  return changes;
-}
+export { duplicateGroups, mergeChanges } from '../../sim/ops';
+import { duplicateGroups, mergeChanges, importCsv, guessMapping, CORE_FIELDS } from '../../sim/ops';
 
 export function CrmApp() {
   const ws = useWorkplace();
@@ -461,56 +435,37 @@ function Duplicates({ groups, onOpen }: { groups: Rec<Contact>[][]; onOpen: (id:
 function ImportModal({ onClose }: { onClose: () => void }) {
   const ws = useWorkplace();
   const [rows, setRows] = useState<string[][] | null>(null);
+  const [text, setText] = useState('');
   const [map, setMap] = useState<Record<string, number>>({});
+  const [customFields, setCustomFields] = useState(true);
   const [result, setResult] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
-  const FIELDS = [['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['title', 'Job title'], ['company', 'Company'], ['stage', 'Lifecycle stage'], ['tags', 'Tags']] as const;
-  const load = (text: string) => {
-    const r = parseCsv(text); setRows(r);
-    const header = r[0]?.map((h) => h.toLowerCase()) ?? [];
-    const guess: Record<string, number> = {};
-    FIELDS.forEach(([k, label]) => { const i = header.findIndex((h) => h.includes(label.toLowerCase().split(' ')[0]) || h === k); if (i >= 0) guess[k] = i; });
-    setMap(guess);
-  };
+  const driveCsv = ws.list<DriveFile>('file').filter((f) => /\.csv$/i.test(f.data.name) && f.data.content);
+  const load = (t: string) => { const r = parseCsv(t); setText(t); setRows(r); setMap(guessMapping(r[0] ?? [])); };
   const run = async () => {
-    if (!rows) return;
-    const existing = new Set(ws.list<Contact>('contact').map((c) => c.data.email.toLowerCase()));
-    const companies = ws.list<Company>('company');
-    const changes: Change[] = []; let skipped = 0; const reasons: string[] = [];
-    const newCompanies = new Map<string, string>();
-    for (const [n, r] of rows.slice(1).entries()) {
-      const get = (k: string) => (map[k] !== undefined ? (r[map[k]] ?? '').trim() : '');
-      const email = get('email');
-      if (!EMAIL_RE.test(email)) { skipped++; reasons.push(`Row ${n + 2}: invalid or missing email`); continue; }
-      if (existing.has(email.toLowerCase())) { skipped++; reasons.push(`Row ${n + 2}: ${email} already exists`); continue; }
-      existing.add(email.toLowerCase());
-      const coName = get('company');
-      let company_id: string | null = null;
-      if (coName) {
-        company_id = companies.find((c) => c.data.name.toLowerCase() === coName.toLowerCase())?.id ?? newCompanies.get(coName.toLowerCase()) ?? null;
-        if (!company_id) { const c = ws.draft<Company>('crm', 'company', { name: coName, domain: email.split('@')[1] ?? '', industry: '', size: '1-10', city: '', country: '', tags: ['Imported'] }); changes.push(c); newCompanies.set(coName.toLowerCase(), c.id); company_id = c.id; }
-      }
-      const stageRaw = get('stage').toLowerCase().replace(/\s+/g, '_');
-      changes.push(ws.draft<Contact>('crm', 'contact', { first: get('first'), last: get('last'), email, phone: get('phone'), title: get('title'), company_id, stage: (LIFECYCLE.some((l) => l.key === stageRaw) ? stageRaw : 'lead') as Lifecycle, tags: [...new Set(['Imported', ...get('tags').split(/[;|]/).map((x) => x.trim()).filter(Boolean)])], custom: {}, source: 'CSV import', owner: 'Amara Okafor' }));
-    }
-    const created = changes.filter((c) => c.kind === 'contact').length;
-    const ok = changes.length ? await ws.save(changes.slice(0, 200), [{ app: 'crm', type: 'crm.imported', summary: `Imported ${created} contacts from CSV (${skipped} skipped)` }]) : true;
-    setResult(ok ? `${created} contact${created === 1 ? '' : 's'} imported${newCompanies.size ? `, ${newCompanies.size} new compan${newCompanies.size === 1 ? 'y' : 'ies'}` : ''}. ${skipped} skipped.${reasons.length ? '\n' + reasons.slice(0, 8).join('\n') : ''}` : ws.error?.message ?? 'Import failed.');
+    if (!rows) return; setBusy(true);
+    const r = await importCsv(ws, text, { map, customFields, owner: ME.name });
+    setBusy(false);
+    setResult(`${r.message}${r.reasons.length ? '\n' + r.reasons.slice(0, 10).join('\n') + (r.reasons.length > 10 ? `\n…and ${r.reasons.length - 10} more` : '') : ''}`);
   };
+  const extra = rows ? rows[0].filter((h, i) => h.trim() && !Object.values(map).includes(i)) : [];
   const sample = 'First name,Last name,Email,Company,Job title,Lifecycle stage,Tags\nYaw,Boateng,yaw.boateng@goldcoastagri.example,Gold Coast Agri,Operations Manager,lead,Cold chain\nSarah,Lim,sarah.lim@harbourfinch.example,Harbour & Finch Legal,Associate,customer,Legal\nDaniel,Reyes,daniel.reyes@northwind-logistics.example,Northwind Logistics,COO,prospect,\nBroken,Row,not-an-email,,,,\n';
   return (
-    <Modal title="Import contacts from CSV" wide onClose={onClose} footer={result ? <Button variant="primary" onClick={onClose}>Done</Button> : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!rows || map.email === undefined} onClick={run}>Import {rows ? rows.length - 1 : 0} rows</Button></>}>
+    <Modal title="Import contacts from CSV" wide onClose={onClose} footer={result ? <Button variant="primary" onClick={onClose}>Done</Button> : <><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!rows || map.email === undefined || busy} onClick={run}>{busy ? 'Importing…' : `Import ${rows ? rows.length - 1 : 0} rows`}</Button></>}>
       {result ? <p className="whitespace-pre-line text-[13.5px]">{result}</p> : !rows ? (
         <div className="space-y-3 text-[13.5px]">
           <p>Choose a CSV file with a header row. Existing emails are skipped, invalid rows are reported, and new companies are created automatically.</p>
-          <div className="flex gap-2"><Button icon={Upload} onClick={() => file.current?.click()}>Choose CSV file</Button><Button variant="ghost" onClick={() => load(sample)}>Use the practice sample file</Button></div>
+          <div className="flex flex-wrap gap-2"><Button icon={Upload} onClick={() => file.current?.click()}>Choose CSV file</Button><Button variant="ghost" onClick={() => load(sample)}>Use the practice sample file</Button></div>
+          {driveCsv.length > 0 && <div><p className="mb-1.5 text-[12.5px] font-semibold text-text-2">Or use a file from Drive</p><div className="flex flex-wrap gap-2">{driveCsv.map((f) => <Button key={f.id} variant="ghost" onClick={() => load(f.data.content ?? '')}>{f.data.name}</Button>)}</div></div>}
           <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(load); }} />
         </div>
       ) : (
         <div className="space-y-3">
-          <p className="text-[13px] text-text-2">Match each CRM field to a column in your file.</p>
-          <div className="grid gap-2 sm:grid-cols-2">{FIELDS.map(([k, label]) => (
+          <p className="text-[13px] text-text-2">Match each CRM field to a column in your file. {rows.length - 1} rows found.</p>
+          <div className="grid gap-2 sm:grid-cols-2">{CORE_FIELDS.map(([k, label]) => (
             <Field key={k} label={label}><Select value={map[k] ?? ''} onChange={(e) => setMap((m) => { const n = { ...m }; if (e.target.value === '') delete n[k]; else n[k] = Number(e.target.value); return n; })}><option value="">Do not import</option>{rows[0].map((h, i) => <option key={i} value={i}>{h}</option>)}</Select></Field>))}</div>
+          <label className="flex items-start gap-2 text-[13px]"><input type="checkbox" checked={customFields} onChange={(e) => setCustomFields(e.target.checked)} className="mt-0.5" /><span>Import other columns as custom fields{extra.length ? `: ${extra.join(', ')}` : ''}</span></label>
           <div className="overflow-auto rounded border border-line"><table className="w-full text-[12px]"><tbody>{rows.slice(0, 5).map((r, i) => <tr key={i} className={i === 0 ? 'bg-surface-2 font-semibold' : ''}>{r.map((c, j) => <td key={j} className="border-b border-line px-2 py-1">{c}</td>)}</tr>)}</tbody></table></div>
         </div>
       )}
